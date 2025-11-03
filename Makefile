@@ -1,5 +1,6 @@
 CFLAGS = -Wall -Werror -Wextra
-CC = cc
+DEBUG_FLAGS = ${CFLAGS} -g -fsanitize=leak
+CC = gcc
 
 SOURCES = sws.c logging.c
 TARGET = sws
@@ -9,6 +10,9 @@ all: ${TARGET}
 
 ${TARGET}: ${OBJ}
 	${CC} ${CFLAGS} ${OBJ} -o ${TARGET}
+
+debug:
+	make 'CFLAGS=${DEBUG_FLAGS}' 'TARGET=debug-sws'
 
 %.o: %.c
 	${CC} ${CFLAGS} -c $< -o $@

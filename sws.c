@@ -18,6 +18,10 @@
 
 #define BACKLOG 10
 
+/* 4096 bytes is a common standard to use when handling HTTP request
+ * parsing, it's also a standard for most filesystem I/O */
+#define READSIZE 4096
+
 /*
  * Attempts to parse an IP address string and return success if address is
  * valid, failure otherwise.
@@ -226,20 +230,83 @@ reap()
 	wait(NULL);
 }
 
+char *
+read_request(int fd) 
+{	
+	
+	char * req_buffer;
+       	char * err_chck;
+	char buf[READSIZE];
+	int bytes_read, req_size;
+
+	req_buffer = calloc(1, sizeof(char));
+	if (req_buffer == NULL) {
+		fprintf(stderr, "reading incoming data failed: %s\n", strerror(errno));
+		return NULL;
+	}
+
+	/* While we did not find the end of the request, read */
+	while (strstr(req_buffer, "\r\n\r\n") == NULL) {
+		
+		/* Read the client fd and handle possible error */
+		bytes_read = read(fd, buf, READSIZE);
+		if (bytes_read == -1) {
+			fprintf(stderr, "reading incoming data failed: %s\n", strerror(errno));
+			free(req_buffer);
+			return NULL;
+		}
+
+		req_size += bytes_read;
+
+		/* 
+		 * if no error while reading has been found, realloc
+		 * the request_buffer by the number of read chars and
+		 * concat the chars to the requests.
+		 */
+		err_chck = realloc(req_buffer, req_size);
+		if (err_chck == NULL && req_buffer != NULL) {
+			fprintf(stderr, "reading incoming data failed %s\n", strerror(errno));
+			free(req_buffer);
+			return NULL;
+		}
+		free(req_buffer);
+		req_buffer = err_chck;
+		req_buffer = strcat(req_buffer, buf);
+
+	}
+
+	return req_buffer;
+}
+
 /* TODO: It is up to you how you want to handle connections */
 void
 handle_connection_v6(int fd, struct sockaddr_in6 client)
 {
 	/* Use this for ipv6 or ANY */
-	(void)fd;
-	(void)client;
+	(void) client;
+
+	char * request = read_request(fd);
+	if(request == NULL) {
+		return;
+	}
+
+	printf("REQUEST FROM CLIENT : \n%s", request);
+	return;
+
+
 }
 
 void
 handle_connection_v4(int fd, struct sockaddr_in client)
 {
-	(void)fd;
-	(void)client;
+	(void)client;	
+	
+	char * request = read_request(fd);
+	if(request == NULL) {
+		return;
+	}
+	printf("REQUEST FROM CLIENT : \n%s", request);
+	return;
 }
 
 /*
@@ -283,7 +350,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
 			/* Child will begin reading and parsing and what not in
 			 * handleConnection */
 			if (anyOrV6) {
-				handle_connection_v6(fd, v6client);
+				handle_connection_v6(fd, v6client);	
 			} else {
 				handle_connection_v4(fd, v4client);
 			}
