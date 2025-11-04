@@ -12,13 +12,7 @@
  * fieldtag
  *
  * Note :
- * 	fieldtag value :
- * 		0 : method field
- * 		1 : request uri field
- * 		2 : http version field
- * 		3 : if_modified_since date
- *
- * 	anything other tag will be invalid and will not have any effect,
+ * 	any other tag will be invalid and will not have any effect,
  * 	request will be unchanged. no string will be allocated if fieldtag
  * 	is invalid
  *
@@ -34,7 +28,7 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
         char *field = strdup(str);
         MethodId methodid = UNKNOWN;
         switch (fieldtag) {
-        case 0:
+        case METHOD:
             if (strcmp(str, "GET") == 0) {
                 methodid = GET;
             } else if (strcmp(str, "HEAD") == 0) {
@@ -42,13 +36,13 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
             }
             request->method = methodid;
             break;
-        case 1:
+        case URI:
             request->uri = field;
             break;
-        case 2:
+        case HTTP_VER:
             request->http_version = field;
             break;
-        case 3:
+        case IF_M_DATE:
             request->if_modified_since_date = field;
             break;
         default:

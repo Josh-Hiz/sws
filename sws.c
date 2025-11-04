@@ -243,8 +243,10 @@ read_request(int fd)
 {
     char *req_buffer;
     char *err_chck;
-    char buf[READSIZE] = {0};
+    char buf[READSIZE];
     int bytes_read = 1, req_size;
+
+    memset(&buf, 0, READSIZE);
 
     /* Init the request_buffer */
     req_buffer = calloc(1, sizeof(char));
