@@ -241,7 +241,7 @@ read_request(int fd)
 {
     char *req_buffer;
     char *err_chck;
-    char buf[READSIZE];
+    char buf[READSIZE] = {0};
     int bytes_read = 1, req_size;
 
     /* Init the request_buffer */
@@ -299,6 +299,15 @@ handle_connection_v6(int fd, struct sockaddr_in6 client)
     HttpRequest *request;
     char *data = read_request(fd);
     request = parse_request(data);
+
+    //TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
+
+    if (request == NULL) {
+	    //TODO : THROW BAD REQUEST (400)
+	    fprintf(stderr, "ill-formated request\n");
+    }
+
+    log_parse_request(request);
     free_request(request);
     free(data);
 
@@ -313,6 +322,15 @@ handle_connection_v4(int fd, struct sockaddr_in client)
     HttpRequest *request;
     char *data = read_request(fd);
     request = parse_request(data);
+
+    //TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
+
+    if (request == NULL) {
+	    //TODO : THROW BAD REQUEST (400)
+	    fprintf(stderr, "ill-formated request\n");
+    }
+
+    log_parse_request(request);
     free_request(request);
     free(data);
 

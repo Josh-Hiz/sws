@@ -1,13 +1,22 @@
 #ifndef REQUEST_PARSING_H
 #define REQUEST_PARSING_H
 
+
+/* Enum for the method identification */
+typedef enum MethodId {
+	GET = 0,
+	HEAD = 1,
+	UNKNOWN = -1,
+} MethodId;
+
 /* Structure used for parsing http requests. */
 typedef struct HttpRequest {
-    char *method;
+    MethodId method;
     char *uri;
     char *http_version;
     char *if_modified_since_date;
 } HttpRequest;
+
 
 /*
  * According to the RFC1945 section 5, a valid http request
@@ -47,5 +56,5 @@ typedef struct HttpRequest {
  */
 HttpRequest *parse_request(char *data);
 void free_request(HttpRequest *request);
-
+void log_parse_request(HttpRequest *request);
 #endif /* !REQUEST_PARSING_H */
