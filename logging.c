@@ -26,9 +26,9 @@ init_logging_file(const char *filename)
     }
 
     /* If logging was already initialized, clean it up first */
-	cleanup_logging();
+    cleanup_logging();
 
-	log_fp = fopen(filename, "a");
+    log_fp = fopen(filename, "a");
     if (log_fp == NULL) {
         return false;
     }
@@ -45,8 +45,8 @@ init_logging_stdout()
 {
     cleanup_logging();
 
-	log_fp = stdout;
-	use_stdout = true;
+    log_fp = stdout;
+    use_stdout = true;
     return true;
 }
 
@@ -57,9 +57,9 @@ void
 cleanup_logging()
 {
     /* Close the log file if it's not stdout */
-	if (log_fp != NULL && !use_stdout) {
+    if (log_fp != NULL && !use_stdout) {
         fclose(log_fp);
-	}
+    }
     log_fp = NULL;
     use_stdout = false;
 }
@@ -77,7 +77,7 @@ log_message(const char *message)
     }
 
     fprintf(log_fp, "%s\n", message);
-	fflush(log_fp);
+    fflush(log_fp);
 }
 
 /**
@@ -96,7 +96,7 @@ log_request(const char *client_ip, const char *timestamp,
         return;
     }
 
-    fprintf(log_fp, "%s %s \"%s\" %d %d\n", client_ip, timestamp,
-	        request_line, status_code, response_size);
-	fflush(log_fp);
+    fprintf(log_fp, "%s %s \"%s\" %d %d\n", client_ip, timestamp, request_line,
+            status_code, response_size);
+    fflush(log_fp);
 }

@@ -31,15 +31,15 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
      * otherwise leave with error.
      */
     if (fieldtag < 3) {
-	char * field = strdup(str);
-	MethodId methodid = UNKNOWN;
+        char *field = strdup(str);
+        MethodId methodid = UNKNOWN;
         switch (fieldtag) {
         case 0:
-	    if (strcmp(str, "GET") == 0) {
-		methodid = GET;
-	    } else if (strcmp(str, "HEAD") == 0) {
-		methodid = HEAD;
-	    }
+            if (strcmp(str, "GET") == 0) {
+                methodid = GET;
+            } else if (strcmp(str, "HEAD") == 0) {
+                methodid = HEAD;
+            }
             request->method = methodid;
             break;
         case 1:
@@ -71,54 +71,54 @@ static int
 parse_request_header(HttpRequest *request, char *line, int *pos)
 {
     char *end = line;
-    char saved = 0; 
+    char saved = 0;
     char *field = line;
     char *value = NULL;
     char *split = NULL;
-    
+
     /* place end at the end of the header */
     while (strncmp(end, "\r\n", 2) != 0) {
-	    end++;
-	    if (*end == '\0') {
-		    return EXIT_FAILURE;
-	    }
+        end++;
+        if (*end == '\0') {
+            return EXIT_FAILURE;
+        }
     }
-    /* 
+    /*
      * skip the crlf (\r\n) and save the next header
-     * starting char 
+     * starting char
      */
     end += 2;
     saved = *end;
     *end = '\0';
 
-    /* 
+    /*
      * place split on the ':' indicating the middle of
-     * the header 
+     * the header
      */
     split = strchr(field, ':');
     if (split == NULL) {
         return EXIT_FAILURE;
     }
     *split = '\0';
-    
+
     if (strcmp(field, "If-Modified-Since") == 0) {
-	
-	/* place value after the splitting char */
-	value = (split + 1);
-    	/* skip to the value of the header */
-    	while (strncmp(value, "\r\n", 2) != 0) {
-       		value++;
-    	}
-    	
-	*value = '\0';
-	split++;
-	/* place the  where we stopped the parsing of the header */
-	if (*split != '\0') {
-        	request->if_modified_since_date = strdup(split);
-    	}
-	split--;
-	*value = '\r';
-    } 
+
+        /* place value after the splitting char */
+        value = (split + 1);
+        /* skip to the value of the header */
+        while (strncmp(value, "\r\n", 2) != 0) {
+            value++;
+        }
+
+        *value = '\0';
+        split++;
+        /* place the  where we stopped the parsing of the header */
+        if (*split != '\0') {
+            request->if_modified_since_date = strdup(split);
+        }
+        split--;
+        *value = '\r';
+    }
     *split = ':';
     *pos += (end - line);
     *end = saved;
@@ -194,24 +194,6 @@ free_request(HttpRequest *request)
     }
 }
 
-void
-log_parse_request(HttpRequest *request)
-{
-    if (request == NULL) {
-        return;
-    }
-
-    printf("REQUEST AFTER PARSING:\n");
-    printf("Method requested : %i\n", request->method);
-    printf("Request uri (ptr: %p): '%s'\n", (void *)request->uri, request->uri);
-    printf("Http version (ptr: %p): '%s'\n", (void *)request->http_version,
-           request->http_version);
-    printf("If_modified_since date (ptr: %p): '%s'\n",
-           (void *)request->if_modified_since_date,
-           request->if_modified_since_date);
-    return;
-}
-
 /* parse_request : this routine create and return an HttpRequest struct
  * by parsing the request received from the client pointed by 'data' pointer
  *
@@ -229,19 +211,19 @@ parse_request(char *data)
 
     /* Parse the request line */
     if (parse_request_line(request, data, &pos)) {
-	free_request(request);
+        free_request(request);
         return NULL;
     }
     data += pos;
 
     /* while there is header to parse, parse them */
     while (*data != 0 && (strcmp(data, "\r\n") != 0)) {
-	    pos = 0;
-	    if (parse_request_header(request, data, &pos)) {
-		    free_request(request);
-		    return NULL;
-	    }
-	    data += pos;
+        pos = 0;
+        if (parse_request_header(request, data, &pos)) {
+            free_request(request);
+            return NULL;
+        }
+        data += pos;
     }
 
 
