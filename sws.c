@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "logging.h"
+#include "request-parsing.h"
 
 #define BACKLOG 10
 
@@ -230,28 +231,33 @@ reap()
 	wait(NULL);
 }
 
+//TODO: read the whole request and pass the created data
+// to parse_request
 char *
 read_request(int fd) 
 {	
-	
 	char * req_buffer;
        	char * err_chck;
 	char buf[READSIZE];
-	int bytes_read, req_size;
+	int bytes_read = 1, req_size;
 
+	/* Init the request_buffer */
 	req_buffer = calloc(1, sizeof(char));
+	req_size = 1;
+
 	if (req_buffer == NULL) {
-		fprintf(stderr, "reading incoming data failed: %s\n", strerror(errno));
+		fprintf(stderr, "reading incoming data failed: %s\n", 
+				strerror(errno));
 		return NULL;
 	}
 
-	/* While we did not find the end of the request, read */
-	while (strstr(req_buffer, "\r\n\r\n") == NULL) {
-		
+	/* While we did not find the end of a request, read */
+	while (strstr(req_buffer, "\r\n\r\n") == NULL) {	
 		/* Read the client fd and handle possible error */
 		bytes_read = read(fd, buf, READSIZE);
 		if (bytes_read == -1) {
-			fprintf(stderr, "reading incoming data failed: %s\n", strerror(errno));
+			fprintf(stderr, "reading incoming data failed: %s\n",
+				       	strerror(errno));
 			free(req_buffer);
 			return NULL;
 		}
@@ -265,7 +271,8 @@ read_request(int fd)
 		 */
 		err_chck = realloc(req_buffer, req_size);
 		if (err_chck == NULL && req_buffer != NULL) {
-			fprintf(stderr, "reading incoming data failed %s\n", strerror(errno));
+			fprintf(stderr, "reading incoming data failed %s\n", 
+					strerror(errno));
 			free(req_buffer);
 			return NULL;
 		}
@@ -274,23 +281,22 @@ read_request(int fd)
 		req_buffer = strcat(req_buffer, buf);
 
 	}
-
 	return req_buffer;
 }
 
-/* TODO: It is up to you how you want to handle connections */
+
 void
 handle_connection_v6(int fd, struct sockaddr_in6 client)
 {
 	/* Use this for ipv6 or ANY */
 	(void) client;
 
-	char * request = read_request(fd);
-	if(request == NULL) {
-		return;
-	}
+	HttpRequest * request;
+	char * data = read_request(fd);	
+	request = parse_request(data);	
+	free_request(request);
+	free(data);
 
-	printf("REQUEST FROM CLIENT : \n%s", request);
 	return;
 
 
@@ -299,13 +305,14 @@ handle_connection_v6(int fd, struct sockaddr_in6 client)
 void
 handle_connection_v4(int fd, struct sockaddr_in client)
 {
-	(void)client;	
+	(void)client;
+
+	HttpRequest * request;
+	char * data = read_request(fd);	
+	request = parse_request(data);	
+	free_request(request);
+	free(data);
 	
-	char * request = read_request(fd);
-	if(request == NULL) {
-		return;
-	}
-	printf("REQUEST FROM CLIENT : \n%s", request);
 	return;
 }
 
