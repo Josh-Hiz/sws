@@ -19,18 +19,18 @@ bool use_stdout = false;
 bool
 init_logging_file(char *filename)
 {
-	if (filename == NULL) {
-		errno = EINVAL;
-		return false;
-	}
+    if (filename == NULL) {
+        errno = EINVAL;
+        return false;
+    }
 
-	log_path = strdup(filename);
-	if (log_path == NULL) {
-		return false;
-	}
+    log_path = strdup(filename);
+    if (log_path == NULL) {
+        return false;
+    }
 
-	use_stdout = false;
-	return true;
+    use_stdout = false;
+    return true;
 }
 
 /**
@@ -39,12 +39,12 @@ init_logging_file(char *filename)
 bool
 init_logging_stdout()
 {
-	use_stdout = true;
-	if (log_path != NULL) {
-		free(log_path);
-		log_path = NULL;
-	}
-	return true;
+    use_stdout = true;
+    if (log_path != NULL) {
+        free(log_path);
+        log_path = NULL;
+    }
+    return true;
 }
 
 /**
@@ -53,11 +53,11 @@ init_logging_stdout()
 void
 cleanup_logging()
 {
-	if (log_path != NULL) {
-		free(log_path);
-		log_path = NULL;
-	}
-	use_stdout = false;
+    if (log_path != NULL) {
+        free(log_path);
+        log_path = NULL;
+    }
+    use_stdout = false;
 }
 
 /**
@@ -67,25 +67,25 @@ cleanup_logging()
 void
 log_message(const char *message)
 {
-	if (message == NULL) {
-		return;
-	}
+    if (message == NULL) {
+        return;
+    }
 
-	/* We have no logging, ignores message */
-	if (!use_stdout && log_path == NULL) {
-		return;
-	}
+    /* We have no logging, ignores message */
+    if (!use_stdout && log_path == NULL) {
+        return;
+    }
 
-	if (use_stdout) {
-		fprintf(stdout, "%s\n", message);
-		fflush(stdout);
-	} else {
-		FILE *file = fopen(log_path, "a");
-		if (file != NULL) {
-			fprintf(file, "%s\n", message);
-			fclose(file);
-		}
-	}
+    if (use_stdout) {
+        fprintf(stdout, "%s\n", message);
+        fflush(stdout);
+    } else {
+        FILE *file = fopen(log_path, "a");
+        if (file != NULL) {
+            fprintf(file, "%s\n", message);
+            fclose(file);
+        }
+    }
 }
 
 /**
@@ -95,25 +95,25 @@ void
 log_request(const char *client_ip, const char *timestamp,
             const char *request_line, int status_code, int response_size)
 {
-	if (client_ip == NULL || timestamp == NULL || request_line == NULL) {
-		return;
-	}
+    if (client_ip == NULL || timestamp == NULL || request_line == NULL) {
+        return;
+    }
 
-	/* We have no logging, ignores message */
-	if (!use_stdout && log_path == NULL) {
-		return;
-	}
+    /* We have no logging, ignores message */
+    if (!use_stdout && log_path == NULL) {
+        return;
+    }
 
-	if (use_stdout) {
-		fprintf(stdout, "%s %s \"%s\" %d %d\n", client_ip, timestamp,
-		        request_line, status_code, response_size);
-		fflush(stdout);
-	} else {
-		FILE *file = fopen(log_path, "a");
-		if (file != NULL) {
-			fprintf(file, "%s %s \"%s\" %d %d\n", client_ip, timestamp,
-			        request_line, status_code, response_size);
-			fclose(file);
-		}
-	}
+    if (use_stdout) {
+        fprintf(stdout, "%s %s \"%s\" %d %d\n", client_ip, timestamp,
+                request_line, status_code, response_size);
+        fflush(stdout);
+    } else {
+        FILE *file = fopen(log_path, "a");
+        if (file != NULL) {
+            fprintf(file, "%s %s \"%s\" %d %d\n", client_ip, timestamp,
+                    request_line, status_code, response_size);
+            fclose(file);
+        }
+    }
 }

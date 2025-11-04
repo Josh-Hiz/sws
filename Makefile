@@ -1,4 +1,4 @@
-CFLAGS = -Wall -Werror -Wextra
+CFLAGS = -Wall -Werror -Wextra -O0
 DEBUG_FLAGS = ${CFLAGS} -g -fsanitize=leak
 CC = gcc
 
@@ -18,4 +18,4 @@ debug:
 	${CC} ${CFLAGS} -c $< -o $@
 
 clean:
-	rm -f ${OBJ} ${TARGET}
+	rm -f ${OBJ} ${TARGET} debug-sws
