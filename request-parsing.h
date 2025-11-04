@@ -3,10 +3,10 @@
 
 /* Structure used for parsing http requests. */
 typedef struct HttpRequest {
-  char *method;
-  char *uri;
-  char *http_version;
-  char *if_modified_since_date;
+    char *method;
+    char *uri;
+    char *http_version;
+    char *if_modified_since_date;
 } HttpRequest;
 
 /*
