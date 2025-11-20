@@ -1,11 +1,144 @@
+#include "sws.h"
+
+#include <sys/stat.h>
+
+#include <arpa/inet.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+void
+daemonize(State *state)
+{
+	(void)state;
+}
+
+void
+print_usage()
+{
+	printf("Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] dir\n");
+}
+
+int
+get_ip_address(const char *address, char *addressbuf)
+{
+	if (inet_pton(AF_INET, address, addressbuf) == 1) {
+		return EXIT_SUCCESS;
+	} else if (inet_pton(AF_INET6, address, addressbuf) == 1) {
+		return EXIT_SUCCESS;
+	} else {
+		fprintf(stderr, "IP address '%s' is invalid IPV4 or IPV6 address",
+		        address);
+		return EXIT_FAILURE;
+	}
+}
+
+int
+check_directory_exists(const char *dirpath)
+{
+	struct stat path_stat;
+
+	if (stat(dirpath, &path_stat) == -1) {
+		fprintf(stderr, "Cannot run stat on '%s': %s\n", dirpath,
+		        strerror(errno));
+		return EXIT_FAILURE;
+	}
+	if (!S_ISDIR(path_stat.st_mode)) {
+		fprintf(stderr, "Path '%s' is not a directory\n", dirpath);
+		return EXIT_FAILURE;
+	}
+
+	return EXIT_SUCCESS;
+}
+
+int
+parse_options(State *state, int argc, char *argv[])
+{
+	int ch;
+	unsigned long port_number;
+	char *ep;
+
+	while ((ch = getopt(argc, argv, "dhc:i:l:p:")) != -1) {
+		switch (ch) {
+		case 'd':
+			state->d = true;
+			break;
+		case 'h':
+			state->h = true;
+			break;
+		case 'c':
+			if (check_directory_exists(optarg) != EXIT_SUCCESS) {
+				return EXIT_FAILURE;
+			}
+			state->c = optarg;
+			break;
+		case 'i':
+			if (get_ip_address(optarg, (char *)state->i) == EXIT_FAILURE) {
+				return EXIT_FAILURE;
+			}
+			printf("%s\n", state->i);
+			break;
+		case 'l':
+			/* The file name can be anything with or without extension. The
+			 * logging should check if the file exists or not. */
+			state->l = optarg;
+			break;
+		case 'p':
+			/* Parse to valid unsigned short. */
+			port_number = strtol(optarg, &ep, 10);
+			if (port_number < 0 || *ep != '\0' ||
+			    (errno == ERANGE &&
+			     (port_number == LONG_MAX || port_number == LONG_MIN))) {
+				fprintf(stderr, "Illegal port number '%s' provided\n", optarg);
+				return EXIT_FAILURE;
+			}
+			/* port_number must be within bounds to avoid value loss during
+			 * casting. */
+			if (port_number > USHRT_MAX) {
+				fprintf(
+					stderr,
+					"Port number '%s' out of bounds, must be between 0-65535\n",
+					optarg);
+				return EXIT_FAILURE;
+			}
+			state->p = (unsigned short)port_number;
+			break;
+		default:
+			print_usage();
+			return EXIT_FAILURE;
+		}
+	}
+
+	return EXIT_SUCCESS;
+}
 
 int
 main(int argc, char *argv[])
 {
-	int i;
-	printf("Hello world\n");
-	for (i = 0; i < argc; i++) {
-		printf("%s\n", argv[i]);
+	State state;
+
+	setprogname(argv[0]);
+
+	state.c = NULL;
+	state.i = NULL;
+	state.l = NULL;
+	state.h = false;
+	state.d = false;
+
+	if (parse_options(&state, argc, argv) != EXIT_SUCCESS) {
+		return EXIT_FAILURE;
 	}
+
+	if (state.h) {
+		print_usage();
+		return EXIT_SUCCESS;
+	}
+
+	if (!state.d) {
+		daemonize(&state);
+	}
+	return EXIT_SUCCESS;
 }
