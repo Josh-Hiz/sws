@@ -131,7 +131,7 @@ main(int argc, char *argv[])
 	state.h = false;
 	state.d = false;
 
-	/* Parse options to ensure that all arguments are given */
+	/* Parse options to ensure that all arguments are given. */
 	if (parse_options(&state, argc, argv) != EXIT_SUCCESS) {
 		return EXIT_FAILURE;
 	}
@@ -146,6 +146,11 @@ main(int argc, char *argv[])
 	} else {
 		/* If required dir string is not provided then error. */
 		print_usage();
+		return EXIT_FAILURE;
+	}
+    
+    /* Ensure the directory we want to serve from also exists. */
+    if (check_directory_exists(state.dir) != EXIT_SUCCESS) {
 		return EXIT_FAILURE;
 	}
 
