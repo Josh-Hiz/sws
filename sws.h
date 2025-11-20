@@ -15,7 +15,13 @@ typedef struct State {
 } State;
 
 void daemonize(State *state);
+
 void print_usage();
+
+int check_ip_address(const char *address);
+
+int check_directory_exists(const char *dirpath);
+
 int parse_options(State *state, int argc, char *argv[]);
 
 #endif /* _SWS_H_ */
