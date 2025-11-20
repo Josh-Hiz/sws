@@ -23,8 +23,10 @@ print_usage()
 }
 
 int
-get_ip_address(const char *address, char *addressbuf)
+check_ip_address(const char *address)
 {
+	char addressbuf[INET6_ADDRSTRLEN];
+
 	if (inet_pton(AF_INET, address, addressbuf) == 1) {
 		return EXIT_SUCCESS;
 	} else if (inet_pton(AF_INET6, address, addressbuf) == 1) {
@@ -76,10 +78,10 @@ parse_options(State *state, int argc, char *argv[])
 			state->c = optarg;
 			break;
 		case 'i':
-			if (get_ip_address(optarg, (char *)state->i) == EXIT_FAILURE) {
+			if (check_ip_address(optarg) == EXIT_FAILURE) {
 				return EXIT_FAILURE;
 			}
-			printf("%s\n", state->i);
+			state->i = optarg;
 			break;
 		case 'l':
 			/* The file name can be anything with or without extension. The
@@ -122,30 +124,30 @@ main(int argc, char *argv[])
 
 	setprogname(argv[0]);
 
-    state.dir = NULL;
+	state.dir = NULL;
 	state.c = NULL;
 	state.i = NULL;
 	state.l = NULL;
 	state.h = false;
 	state.d = false;
 
-    /* Parse options to ensure that all arguments are given */
+	/* Parse options to ensure that all arguments are given */
 	if (parse_options(&state, argc, argv) != EXIT_SUCCESS) {
 		return EXIT_FAILURE;
 	}
-    
+
 	if (state.h) {
 		print_usage();
 		return EXIT_SUCCESS;
 	}
 
-    if(optind == argc - 1) {
-        state.dir = argv[optind];
-    } else {
-        /* If required dir string is not provided then error. */
-        print_usage();
-        return EXIT_FAILURE;
-    }
+	if (optind == argc - 1) {
+		state.dir = argv[optind];
+	} else {
+		/* If required dir string is not provided then error. */
+		print_usage();
+		return EXIT_FAILURE;
+	}
 
 	if (!state.d) {
 		daemonize(&state);
