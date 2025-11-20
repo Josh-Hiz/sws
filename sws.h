@@ -5,6 +5,7 @@
 
 /* Struct to hold state of sws. */
 typedef struct State {
+    const char *dir;
 	const char *c;    /* Hold the CGI directory. */
 	const char *i;    /* Hold the IPV4 or IPV6 address to bind to. */
 	const char *l;    /* Hold the path to the logging file. */

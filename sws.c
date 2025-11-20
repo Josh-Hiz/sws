@@ -30,7 +30,7 @@ get_ip_address(const char *address, char *addressbuf)
 	} else if (inet_pton(AF_INET6, address, addressbuf) == 1) {
 		return EXIT_SUCCESS;
 	} else {
-		fprintf(stderr, "IP address '%s' is invalid IPV4 or IPV6 address",
+		fprintf(stderr, "IP address '%s' is invalid IPV4 or IPV6 address\n",
 		        address);
 		return EXIT_FAILURE;
 	}
@@ -58,7 +58,7 @@ int
 parse_options(State *state, int argc, char *argv[])
 {
 	int ch;
-	unsigned long port_number;
+	long port_number;
 	char *ep;
 
 	while ((ch = getopt(argc, argv, "dhc:i:l:p:")) != -1) {
@@ -68,7 +68,7 @@ parse_options(State *state, int argc, char *argv[])
 			break;
 		case 'h':
 			state->h = true;
-			break;
+			return EXIT_SUCCESS;
 		case 'c':
 			if (check_directory_exists(optarg) != EXIT_SUCCESS) {
 				return EXIT_FAILURE;
@@ -122,20 +122,30 @@ main(int argc, char *argv[])
 
 	setprogname(argv[0]);
 
+    state.dir = NULL;
 	state.c = NULL;
 	state.i = NULL;
 	state.l = NULL;
 	state.h = false;
 	state.d = false;
 
+    /* Parse options to ensure that all arguments are given */
 	if (parse_options(&state, argc, argv) != EXIT_SUCCESS) {
 		return EXIT_FAILURE;
 	}
-
+    
 	if (state.h) {
 		print_usage();
 		return EXIT_SUCCESS;
 	}
+
+    if(optind == argc - 1) {
+        state.dir = argv[optind];
+    } else {
+        /* If required dir string is not provided then error. */
+        print_usage();
+        return EXIT_FAILURE;
+    }
 
 	if (!state.d) {
 		daemonize(&state);
