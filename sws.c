@@ -1,5 +1,5 @@
 #include "sws.h"
-
+#include "logging.h"
 #include <sys/stat.h>
 
 #include <arpa/inet.h>
@@ -9,12 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
-void
-daemonize(State *state)
-{
-	(void)state;
-}
 
 void
 print_usage()
@@ -117,11 +111,20 @@ parse_options(State *state, int argc, char *argv[])
 	return EXIT_SUCCESS;
 }
 
+/* TODO: rough network logic. */
+int daemonize_server(State *state) {
+    return EXIT_SUCCESS;
+}
+
+int debug_server(State *state) {
+    return EXIT_SUCCESS; 
+}
+
 int
 main(int argc, char *argv[])
 {
-	State state;
-
+    State state;
+    
 	setprogname(argv[0]);
 
 	state.dir = NULL;
@@ -154,8 +157,28 @@ main(int argc, char *argv[])
 		return EXIT_FAILURE;
 	}
 
+    /* If debug is not enabled, daemonize, and set logging as needed, otherwise, set logging to stdout */
 	if (!state.d) {
-		daemonize(&state);
-	}
+        /* Daemonize sws, change directory to root "/", and close and redirect fd's to /dev/null */
+        if(daemon(0,0) == -1) {
+            fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
+            return EXIT_FAILURE;
+        }
+        if(state.l != NULL) {
+            init_logging_file((char *)state.l);
+        }
+    } else {
+        init_logging_stdout();
+    }
+    
+    /* If not in debug mode, enter daemon loop */
+    if(!state.d) {
+
+    } else {
+        /* Execute non-daemon loop (only accept one connection at a time) */
+
+    }
+
+    cleanup_logging();
 	return EXIT_SUCCESS;
 }
