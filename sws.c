@@ -1,6 +1,8 @@
 #include "sws.h"
 
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <netinet/in.h>
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -12,14 +14,17 @@
 
 #include "logging.h"
 
+#define BACKLOG 10
+
 int
 check_ip_address(const char *address)
 {
-	char addressbuf[INET6_ADDRSTRLEN];
+	struct in_addr v4addr;
+	struct in6_addr v6addr;
 
-	if (inet_pton(AF_INET, address, addressbuf) == 1) {
+	if (inet_pton(AF_INET, address, &v4addr) == 1) {
 		return EXIT_SUCCESS;
-	} else if (inet_pton(AF_INET6, address, addressbuf) == 1) {
+	} else if (inet_pton(AF_INET6, address, &v6addr) == 1) {
 		return EXIT_SUCCESS;
 	} else {
 		fprintf(stderr, "IP address '%s' is invalid IPV4 or IPV6 address\n",
@@ -108,24 +113,123 @@ parse_options(State *state, int argc, char *argv[])
 	return EXIT_SUCCESS;
 }
 
+int
+create_socket(State *state)
+{
+	int domain;
+	int sock;
+	short ip_address_set;
+	struct sockaddr_storage server;
+	struct sockaddr_in *v4sin;
+	struct sockaddr_in6 *v6sin;
+	void *s;
+	int v6only;
+	struct in_addr v4addr;
+	struct in6_addr v6addr;
+	socklen_t s_size;
+
+	ip_address_set = 6;
+
+	if (state->i != NULL) {
+		if (inet_pton(AF_INET, state->i, &v4addr) == 1) {
+			ip_address_set = 4;
+		} else if (inet_pton(AF_INET6, state->i, &v6addr) == 1) {
+			ip_address_set = 6;
+		}
+	}
+
+	domain = (ip_address_set == 4) ? PF_INET : PF_INET6;
+
+	if ((sock = socket(domain, SOCK_STREAM, 0)) < 0) {
+		fprintf(stderr, "Error opening stream socket: %s\n", strerror(errno));
+		return -1;
+	}
+
+	if (domain == PF_INET) {
+		v4sin = (struct sockaddr_in *)&server;
+		memset(v4sin, 0, sizeof(*v4sin));
+
+		v4sin->sin_family = AF_INET;
+		v4sin->sin_addr.s_addr =
+			(state->i != NULL) ? inet_addr(state->i) : INADDR_ANY;
+		v4sin->sin_port = htons(state->p);
+
+		s = v4sin;
+		s_size = sizeof(*v4sin);
+	} else {
+		v6sin = (struct sockaddr_in6 *)&server;
+		memset(v6sin, 0, sizeof(*v6sin));
+
+		v6sin->sin6_family = AF_INET6;
+
+		if (state->i != NULL) {
+			if (inet_pton(AF_INET6, state->i, &v6addr) <= 0) {
+				fprintf(stderr, "inet_pton failed: %s\n", strerror(errno));
+				return -1;
+			}
+			v6sin->sin6_addr = v6addr;
+		} else {
+			v6sin->sin6_addr = in6addr_any;
+		}
+
+		v6sin->sin6_port = htons(state->p);
+		s = v6sin;
+		s_size = sizeof(*v6sin);
+
+		if (state->i == NULL) {
+			v6only = 0;
+			if (setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (void *)&v6only,
+			               sizeof(v6only)) < 0) {
+				fprintf(stderr, "setsockopt failed: %s\n", strerror(errno));
+				return -1;
+			}
+		}
+	}
+
+	if (bind(sock, (struct sockaddr *)s, s_size) != 0) {
+		fprintf(stderr, "Bind failed: %s\n", strerror(errno));
+		return -1;
+	}
+
+	if (listen(sock, BACKLOG) < 0) {
+		fprintf(stderr, "listen has failed: %s\n", strerror(errno));
+		return -1;
+	}
+
+	return sock;
+}
+
 /* TODO: rough network logic. */
 int
 daemonize_server(State *state)
 {
-	(void)state;
+	int sock;
+
+	if ((sock = create_socket(state)) == -1) {
+		return EXIT_FAILURE;
+	}
+	printf("Socket: %d\n", sock);
+	// TODO: In daemon loop just call accept with select() or fork()
 	return EXIT_SUCCESS;
 }
 
 int
 debug_server(State *state)
 {
-	(void)state;
+	int sock;
+
+	if ((sock = create_socket(state)) == -1) {
+		return EXIT_FAILURE;
+	}
+	printf("Socket: %d\n", sock);
+	// TODO: In debug loop just call accept with no select() and no fork()
 	return EXIT_SUCCESS;
 }
 
 int
 main(int argc, char *argv[])
 {
+	int status;
 	State state;
 
 	setprogname(argv[0]);
@@ -136,6 +240,7 @@ main(int argc, char *argv[])
 	state.l = NULL;
 	state.h = false;
 	state.d = false;
+	state.p = 8080;
 
 	/* Parse options to ensure that all arguments are given. */
 	if (parse_options(&state, argc, argv) != EXIT_SUCCESS) {
@@ -180,11 +285,14 @@ main(int argc, char *argv[])
 
 	/* If not in debug mode, enter daemon loop */
 	if (!state.d) {
-
+		printf("daemon\n");
+		status = daemonize_server(&state);
 	} else {
+		printf("debug\n");
 		/* Execute non-daemon loop (only accept one connection at a time) */
+		status = debug_server(&state);
 	}
 
 	cleanup_logging();
-	return EXIT_SUCCESS;
+	return status;
 }
