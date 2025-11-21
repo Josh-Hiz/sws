@@ -14,8 +14,6 @@ typedef struct State {
 	bool h;           /* Bool flag for help mode. */
 } State;
 
-void print_usage();
-
 int check_ip_address(const char *address);
 
 int check_directory_exists(const char *dirpath);

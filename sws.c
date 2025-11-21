@@ -1,5 +1,5 @@
 #include "sws.h"
-#include "logging.h"
+
 #include <sys/stat.h>
 
 #include <arpa/inet.h>
@@ -10,11 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 
-void
-print_usage()
-{
-	printf("Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] dir\n");
-}
+#include "logging.h"
 
 int
 check_ip_address(const char *address)
@@ -103,7 +99,8 @@ parse_options(State *state, int argc, char *argv[])
 			state->p = (unsigned short)port_number;
 			break;
 		default:
-			print_usage();
+			printf("Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] "
+			       "dir\n");
 			return EXIT_FAILURE;
 		}
 	}
@@ -112,19 +109,25 @@ parse_options(State *state, int argc, char *argv[])
 }
 
 /* TODO: rough network logic. */
-int daemonize_server(State *state) {
-    return EXIT_SUCCESS;
+int
+daemonize_server(State *state)
+{
+	(void)state;
+	return EXIT_SUCCESS;
 }
 
-int debug_server(State *state) {
-    return EXIT_SUCCESS; 
+int
+debug_server(State *state)
+{
+	(void)state;
+	return EXIT_SUCCESS;
 }
 
 int
 main(int argc, char *argv[])
 {
-    State state;
-    
+	State state;
+
 	setprogname(argv[0]);
 
 	state.dir = NULL;
@@ -140,7 +143,8 @@ main(int argc, char *argv[])
 	}
 
 	if (state.h) {
-		print_usage();
+		printf(
+			"Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] dir\n");
 		return EXIT_SUCCESS;
 	}
 
@@ -148,37 +152,39 @@ main(int argc, char *argv[])
 		state.dir = argv[optind];
 	} else {
 		/* If required dir string is not provided then error. */
-		print_usage();
-		return EXIT_FAILURE;
-	}
-    
-    /* Ensure the directory we want to serve from also exists. */
-    if (check_directory_exists(state.dir) != EXIT_SUCCESS) {
+		printf(
+			"Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] dir\n");
 		return EXIT_FAILURE;
 	}
 
-    /* If debug is not enabled, daemonize, and set logging as needed, otherwise, set logging to stdout */
+	/* Ensure the directory we want to serve from also exists. */
+	if (check_directory_exists(state.dir) != EXIT_SUCCESS) {
+		return EXIT_FAILURE;
+	}
+
+	/* If debug is not enabled, daemonize, and set logging as needed, otherwise,
+	 * set logging to stdout */
 	if (!state.d) {
-        /* Daemonize sws, change directory to root "/", and close and redirect fd's to /dev/null */
-        if(daemon(0,0) == -1) {
-            fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
-            return EXIT_FAILURE;
-        }
-        if(state.l != NULL) {
-            init_logging_file((char *)state.l);
-        }
-    } else {
-        init_logging_stdout();
-    }
-    
-    /* If not in debug mode, enter daemon loop */
-    if(!state.d) {
+		/* Daemonize sws, change directory to root "/", and close and redirect
+		 * fd's to /dev/null */
+		if (daemon(0, 0) == -1) {
+			fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
+			return EXIT_FAILURE;
+		}
+		if (state.l != NULL) {
+			init_logging_file((char *)state.l);
+		}
+	} else {
+		init_logging_stdout();
+	}
 
-    } else {
-        /* Execute non-daemon loop (only accept one connection at a time) */
+	/* If not in debug mode, enter daemon loop */
+	if (!state.d) {
 
-    }
+	} else {
+		/* Execute non-daemon loop (only accept one connection at a time) */
+	}
 
-    cleanup_logging();
+	cleanup_logging();
 	return EXIT_SUCCESS;
 }

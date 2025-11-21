@@ -1,13 +1,17 @@
 CFLAGS = -Wall -Werror -Wextra
 CC = cc
 
+SOURCES = sws.c logging.c
 TARGET = sws
-SOURCE = sws.c
+OBJ = ${SOURCES:.c=.o}
 
 all: ${TARGET}
 
-${TARGET}: ${SOURCE}
-	${CC} ${CFLAGS} -o ${TARGET} ${SOURCE}
+${TARGET}: ${OBJ}
+	${CC} ${CFLAGS} ${OBJ} -o ${TARGET}
+
+%.o: %.c
+	${CC} ${CFLAGS} -c $< -o $@
 
 clean:
-	rm -f ${TARGET}
+	rm -f ${OBJ} ${TARGET}
