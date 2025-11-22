@@ -1,6 +1,8 @@
 #ifndef _SWS_H_
 #define _SWS_H_
 
+#include <netinet/in.h>
+
 #include <stdbool.h>
 
 /* Struct to hold state of sws. */
@@ -21,5 +23,15 @@ int check_directory_exists(const char *dirpath);
 int parse_options(State *state, int argc, char *argv[]);
 
 int create_socket(State *state, int *isv6);
+
+void reap();
+
+void handle_connection_v6(int fd, struct sockaddr_in6 client);
+
+void handle_connection_v4(int fd, struct sockaddr_in client);
+
+void handle_socket(int sock, int anyOrV6, bool debug);
+
+int start_server(State *state);
 
 #endif /* _SWS_H_ */

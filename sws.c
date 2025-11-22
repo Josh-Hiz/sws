@@ -8,6 +8,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +18,10 @@
 
 #define BACKLOG 10
 
+/*
+ * Attempts to parse an IP address string and return success if address is
+ * valid, failure otherwise.
+ */
 int
 check_ip_address(const char *address)
 {
@@ -34,6 +39,9 @@ check_ip_address(const char *address)
 	}
 }
 
+/*
+ * Checks that a given file path exists and is a directory.
+ */
 int
 check_directory_exists(const char *dirpath)
 {
@@ -52,6 +60,11 @@ check_directory_exists(const char *dirpath)
 	return EXIT_SUCCESS;
 }
 
+/*
+ * Parse CLI-options given to sws, will fail if any arguments given are invalid
+ * and success otherwise. Will ensure that all arguments given are parsed and
+ * valid.
+ */
 int
 parse_options(State *state, int argc, char *argv[])
 {
@@ -114,6 +127,10 @@ parse_options(State *state, int argc, char *argv[])
 	return EXIT_SUCCESS;
 }
 
+/*
+ * Creates the server socket for clients to connect to, its settings depend on
+ * the CLI arguments given to sws-state.
+ */
 int
 create_socket(State *state, int *isv6)
 {
@@ -202,66 +219,141 @@ create_socket(State *state, int *isv6)
 	return sock;
 }
 
+/* Signal handler for SIGCHLD, you may or may not really need this. */
+void
+reap()
+{
+	wait(NULL);
+}
+
+/* TODO: It is up to you how you want to handle connections */
+void
+handle_connection_v6(int fd, struct sockaddr_in6 client)
+{
+	/* Use this for ipv6 or ANY */
+	(void)fd;
+	(void)client;
+}
+
+void
+handle_connection_v4(int fd, struct sockaddr_in client)
+{
+	(void)fd;
+	(void)client;
+}
+
+/*
+ * Main function to accept() connections to, in debug mode no forking will
+ * occur and will be synchronous.
+ */
+void
+handle_socket(int sock, int anyOrV6, bool debug)
+{
+	int fd;
+	pid_t pid;
+	struct sockaddr_in6 v6client;
+	struct sockaddr_in v4client;
+	socklen_t length;
+
+	if (anyOrV6) {
+		memset(&v6client, 0, sizeof(v6client));
+	} else {
+		memset(&v4client, 0, sizeof(v4client));
+	}
+
+	length = anyOrV6 ? sizeof(v6client) : sizeof(v4client);
+
+	if (anyOrV6) {
+		if ((fd = accept(sock, (struct sockaddr *)&v6client, &length)) < 0) {
+			fprintf(stderr, "accept failed (V6 Client): %s\n", strerror(errno));
+			return;
+		}
+	} else {
+		if ((fd = accept(sock, (struct sockaddr *)&v4client, &length)) < 0) {
+			fprintf(stderr, "accept failed (V6 Client): %s\n", strerror(errno));
+			return;
+		}
+	}
+
+	/* TODO: How do you want to handle errors here */
+	if (!debug) {
+		if ((pid = fork()) < 0) {
+			fprintf(stderr, "fork has failed: %s\n", strerror(errno));
+		} else if (!pid) {
+			/* Child will begin reading and parsing and what not in
+			 * handleConnection */
+			if (anyOrV6) {
+				handle_connection_v6(fd, v6client);
+			} else {
+				handle_connection_v4(fd, v4client);
+			}
+		}
+	} else {
+		/* call handleConnection but no forking */
+		if (anyOrV6) {
+			handle_connection_v6(fd, v6client);
+		} else {
+			handle_connection_v4(fd, v4client);
+		}
+	}
+}
+
+/*
+ * Initialize the server and begin accepting connections.
+ */
 int
 start_server(State *state)
 {
-    int fd;
-    int anyOrV6;
-    int isv6;
-    int rval;
-    int sock;
-    socklen_t length;
-	struct sockaddr_in v4client;
-	struct sockaddr_in6 v6client;
-    
-    char buf[BUFSIZ];
+	int anyOrV6;
+	int isv6;
+	int sock;
 
-    if ((sock = create_socket(state, &isv6)) == -1) {
+	fd_set ready;
+	struct timeval to;
+
+	if ((sock = create_socket(state, &isv6)) == -1) {
 		return EXIT_FAILURE;
 	}
 
 	anyOrV6 = (isv6 == 0 || isv6 == 6) ? true : false;
-    
-    /* DEBUG */
-    if(state->d) {
-        for(;;) {
-            if(anyOrV6) {
-                memset(&v6client, 0, sizeof(v6client));
-                length = sizeof(v6client);
-                if((fd = accept(sock, (struct sockaddr *)&v6client, &length)) < 0) {
-                    fprintf(stderr, "accept error in debug (V6): %s\n", strerror(errno));
-                    continue;
-                }
-            } else {
-                memset(&v4client, 0, sizeof(v4client));
-                length = sizeof(v4client);
-                if((fd = accept(sock, (struct sockaddr *)&v4client, &length)) < 0) {
-                    fprintf(stderr, "accept error in debug (V4): %s\n", strerror(errno));
-                    continue;
-                }
-            }
-            do {
-                bzero(buf, sizeof(buf));
-                if((rval = read(fd, buf, BUFSIZ)) < 0) {
-                    fprintf(stderr, "Error reading stream: %s\n", strerror(errno));
-                }
-                if(rval == 0) {
-                    /* Ending connection */
-                    printf("Ending connection...");
-                } else {
-                    /* Process the request */
-                    printf("Client sent: %s\n", buf);
-                }
-            } while(rval != 0);
-            (void)close(fd);
-        }
-    } else {
-        /* Select fork loop */
-    }
 
+	/* DEBUG */
+	if (state->d) {
+		while (true) {
+			handle_socket(sock, anyOrV6, state->d);
+		}
+	} else { /* DAEMON */
+		/* Might need to change some of this if required */
+		if (signal(SIGCHLD, reap) == SIG_ERR) {
+			fprintf(stderr, "signal failed: %s\n", strerror(errno));
+			return EXIT_FAILURE;
+		}
+		while (true) {
+			FD_ZERO(&ready);
+			FD_SET(sock, &ready);
+			to.tv_sec = 5; /* Sleep */
+			to.tv_usec = 0;
+			if (select(sock + 1, &ready, 0, 0, &to) < 0) {
+				if (errno != EINTR) {
+					fprintf(stderr, "select has failed: %s\n", strerror(errno));
+				}
+				continue;
+			}
+			if (FD_ISSET(sock, &ready)) {
+				handle_socket(sock, anyOrV6, state->d);
+			} else {
+				printf("Idly sitting waiting for connections");
+			}
+		}
+	}
 	return EXIT_SUCCESS;
 }
 
+/*
+ * sws is a simple web server that speaks a limited version of http1, it will
+ * take requests from a client and serve a specific given directory, it also
+ * supports CGI and directory settings.
+ */
 int
 main(int argc, char *argv[])
 {
