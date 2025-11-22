@@ -18,7 +18,7 @@ static bool use_stdout = false;
  * errno. On success, returns true.
  */
 bool
-init_logging_file(char *filename)
+init_logging_file(const char *filename)
 {
 	if (filename == NULL) {
 		errno = EINVAL;

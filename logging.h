@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-bool init_logging_file(char *filename);
+bool init_logging_file(const char *filename);
 bool init_logging_stdout(void);
 void cleanup_logging(void);
 
