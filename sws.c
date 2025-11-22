@@ -399,7 +399,8 @@ start_server(State *state)
         while (true) {
             handle_socket(sock, anyOrV6, state->d);
         }
-    } else { /* DAEMON */
+    } else {
+		/* DAEMON */
         /* Might need to change some of this if required */
         if (signal(SIGCHLD, reap) == SIG_ERR) {
             fprintf(stderr, "signal failed: %s\n", strerror(errno));
@@ -472,21 +473,24 @@ main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    /* If debug is not enabled, daemonize, and set logging as needed, otherwise,
-     * set logging to stdout */
-    if (!state.d) {
-        /* Daemonize sws, change directory to root "/", and close and redirect
-         * fd's to /dev/null */
-        if (daemon(0, 0) == -1) {
-            fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
-            return EXIT_FAILURE;
-        }
-        if (state.l != NULL) {
-            init_logging_file((char *)state.l);
-        }
-    } else {
+
+	/* Initialize logging to file or stdout as needed. */
+	if (state.d) {
         init_logging_stdout();
-    }
+	} else if (state.l != NULL) {
+		if (!init_logging_file(state.l)) {
+			fprintf(stderr, "Failed to initialize logging to '%s': %s\n",
+			        state.l, strerror(errno));
+			return EXIT_FAILURE;
+		}
+	}
+
+	/* If debug is not enabled, Daemonize sws, change directory to root "/",
+	 * and close and redirect fd's to /dev/null */
+	if (!state.d && daemon(0, 0) == -1) {
+		fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
+		return EXIT_FAILURE;
+	}
 
     status = start_server(&state);
 
