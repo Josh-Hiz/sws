@@ -20,6 +20,6 @@ int check_directory_exists(const char *dirpath);
 
 int parse_options(State *state, int argc, char *argv[]);
 
-int create_socket(State *state);
+int create_socket(State *state, int *isv6);
 
 #endif /* _SWS_H_ */

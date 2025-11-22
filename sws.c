@@ -2,6 +2,7 @@
 
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <netinet/in.h>
 
 #include <arpa/inet.h>
@@ -114,7 +115,7 @@ parse_options(State *state, int argc, char *argv[])
 }
 
 int
-create_socket(State *state)
+create_socket(State *state, int *isv6)
 {
 	int domain;
 	int sock;
@@ -139,6 +140,7 @@ create_socket(State *state)
 	}
 
 	domain = (ip_address_set == 4) ? PF_INET : PF_INET6;
+	*isv6 = (domain == PF_INET) ? 4 : 6;
 
 	if ((sock = socket(domain, SOCK_STREAM, 0)) < 0) {
 		fprintf(stderr, "Error opening stream socket: %s\n", strerror(errno));
@@ -178,6 +180,7 @@ create_socket(State *state)
 
 		if (state->i == NULL) {
 			v6only = 0;
+			*isv6 = 0;
 			if (setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (void *)&v6only,
 			               sizeof(v6only)) < 0) {
 				fprintf(stderr, "setsockopt failed: %s\n", strerror(errno));
@@ -199,30 +202,63 @@ create_socket(State *state)
 	return sock;
 }
 
-/* TODO: rough network logic. */
 int
-daemonize_server(State *state)
+start_server(State *state)
 {
-	int sock;
+    int fd;
+    int anyOrV6;
+    int isv6;
+    int rval;
+    int sock;
+    socklen_t length;
+	struct sockaddr_in v4client;
+	struct sockaddr_in6 v6client;
+    
+    char buf[BUFSIZ];
 
-	if ((sock = create_socket(state)) == -1) {
+    if ((sock = create_socket(state, &isv6)) == -1) {
 		return EXIT_FAILURE;
 	}
-	printf("Socket: %d\n", sock);
-	// TODO: In daemon loop just call accept with select() or fork()
-	return EXIT_SUCCESS;
-}
 
-int
-debug_server(State *state)
-{
-	int sock;
+	anyOrV6 = (isv6 == 0 || isv6 == 6) ? true : false;
+    
+    /* DEBUG */
+    if(state->d) {
+        for(;;) {
+            if(anyOrV6) {
+                memset(&v6client, 0, sizeof(v6client));
+                length = sizeof(v6client);
+                if((fd = accept(sock, (struct sockaddr *)&v6client, &length)) < 0) {
+                    fprintf(stderr, "accept error in debug (V6): %s\n", strerror(errno));
+                    continue;
+                }
+            } else {
+                memset(&v4client, 0, sizeof(v4client));
+                length = sizeof(v4client);
+                if((fd = accept(sock, (struct sockaddr *)&v4client, &length)) < 0) {
+                    fprintf(stderr, "accept error in debug (V4): %s\n", strerror(errno));
+                    continue;
+                }
+            }
+            do {
+                bzero(buf, sizeof(buf));
+                if((rval = read(fd, buf, BUFSIZ)) < 0) {
+                    fprintf(stderr, "Error reading stream: %s\n", strerror(errno));
+                }
+                if(rval == 0) {
+                    /* Ending connection */
+                    printf("Ending connection...");
+                } else {
+                    /* Process the request */
+                    printf("Client sent: %s\n", buf);
+                }
+            } while(rval != 0);
+            (void)close(fd);
+        }
+    } else {
+        /* Select fork loop */
+    }
 
-	if ((sock = create_socket(state)) == -1) {
-		return EXIT_FAILURE;
-	}
-	printf("Socket: %d\n", sock);
-	// TODO: In debug loop just call accept with no select() and no fork()
 	return EXIT_SUCCESS;
 }
 
@@ -283,15 +319,7 @@ main(int argc, char *argv[])
 		init_logging_stdout();
 	}
 
-	/* If not in debug mode, enter daemon loop */
-	if (!state.d) {
-		printf("daemon\n");
-		status = daemonize_server(&state);
-	} else {
-		printf("debug\n");
-		/* Execute non-daemon loop (only accept one connection at a time) */
-		status = debug_server(&state);
-	}
+	status = start_server(&state);
 
 	cleanup_logging();
 	return status;
