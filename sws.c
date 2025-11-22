@@ -364,6 +364,7 @@ main(int argc, char *argv[])
 {
 	int status;
 	State state;
+	char *abs_path;
 
 	setprogname(argv[0]);
 
@@ -398,6 +399,43 @@ main(int argc, char *argv[])
 	/* Ensure the directory we want to serve from also exists. */
 	if (check_directory_exists(state.dir) != EXIT_SUCCESS) {
 		return EXIT_FAILURE;
+	}
+
+	/* If not in debug mode, we gotta grab absolute paths for dir, cgi dir,
+	 * and log file. */
+	if (!state.d) {
+		/* Get absolute path to the serve directory */
+		abs_path = realpath(state.dir, NULL);
+		if (abs_path == NULL) {
+			fprintf(stderr, "Error finding absolute path for dir '%s': %s\n",
+			        state.dir, strerror(errno));
+			return EXIT_FAILURE;
+		}
+		state.dir = abs_path;
+
+		/* Get absolute path to the cgi directory if given */
+		if (state.c != NULL) {
+			abs_path = realpath(state.c, NULL);
+			if (abs_path == NULL) {
+				fprintf(
+					stderr, "Error finding absolute path for cgi '%s': %s\n",
+					state.c, strerror(errno));
+				return EXIT_FAILURE;
+			}
+			state.c = abs_path;
+		}
+
+		/* Get absolute path to the log file if given */
+		if (state.l != NULL) {
+			abs_path = realpath(state.l, NULL);
+			if (abs_path == NULL) {
+				fprintf(
+					stderr, "Error finding absolute path for log '%s': %s\n",
+					state.l, strerror(errno));
+				return EXIT_FAILURE;
+			}
+			state.l = abs_path;
+		}
 	}
 
 
