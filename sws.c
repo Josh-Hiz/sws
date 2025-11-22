@@ -223,7 +223,10 @@ create_socket(State *state, int *isv6)
 void
 reap()
 {
-	wait(NULL);
+	/* Lecture 07-signals slides suggest that signals might get merged. So we reap in a loop.
+	 * See https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
+	 */
+	while (waitpid(-1, NULL, WNOHANG) > 0);
 }
 
 /* TODO: It is up to you how you want to handle connections */
