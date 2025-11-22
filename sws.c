@@ -290,6 +290,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
 			} else {
 				handle_connection_v4(fd, v4client);
 			}
+			exit(EXIT_SUCCESS);
 		}
 	} else {
 		/* call handleConnection but no forking */
