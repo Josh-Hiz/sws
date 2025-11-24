@@ -1,54 +1,41 @@
-#CS631 Group Project simple - web - server implementation in C
+# CS631 Group Project simple-web-server implementation in C
 
-Authors : Joshua Hizgiaev,
-          Marcos Traverso,
-          Guillaume Wantiez Date : 12 / 08 /
-                  2025 Class
-    : CS631 Advanced Programming in the UNIX Environment Professor
-    : Jan Schaumann
+Authors: Joshua Hizgiaev, Marcos Traverso, Guillaume Wantiez 
+Date: 12/08/2025 
+Class: CS631 Advanced Programming in the UNIX Environment 
+Professor: Jan Schaumann
 
-      ##Meeting Notes
+## Meeting Notes
 
-              == == == == == == == == == == == == == == == == == == == == == ==
-              == == == == == == == == == == == == == == == == ==
-          = First meeting(Tasks : Nov 15)
-              Marco = CGI / Directory listing Guillaume =
-                          Networking pre - work and tinkering Joshua =
-                              parsing of the options,
-              networking setup and daemonization / 1st PR
+===============================================================================
+First meeting (Tasks : Nov 15)
+Marco = CGI / Directory listing
+Guillaume = Networking pre-work and tinkering
+Joshua = parsing of the options, networking setup and daemonization / 1st PR
 
-                                                       Notes :
+Notes:
 
-    In our first weekly meeting,
-              we discussed about :
+In our first weekly meeting, we discussed about:
 
-    Weekly online meeting on weekends to discuss project advancement,
-              problems,
-              bugs / issues,
-              task repartition.
+Weekly online meeting on weekends to discuss project advancement, problems, 
+bugs/issues, task repartition.
 
-                  - Joshua claimed to be the less experienced in Networking so
-                        he will start by handling simple task and logic,
-              as well as some network setup and daemonization;
-he will start the option parsing.- Marco wants to tackle CGI,
-    but Networking needs to be done first before the snapshot.-
-        Guillaume will do some research on networking,
-    sockets, how to connect,
-    try to tinker and create code snippets that could be integrated.
+- Joshua claimed to be the less experienced in Networking so he will start by 
+handling simple task and logic, as well as some network setup and 
+daemonization; he will start the option parsing.
+- Marco wants to tackle CGI, but Networking needs to be done first before the 
+snapshot.
+- Guillaume will do some research on networking, sockets, how to connect, 
+try to tinker and create code snippets that could be integrated.
 
-        Next PR : Marcos or
-        Guillaume == == == == == == == == == == == == == == == == == == == == ==
-            == == == == == == == == == == == == == == == == == ==
-    =
+Next PR: Marcos or Guillaume
+===============================================================================
 
-        == == == == == == == == == == == == == == == == == == == == == == == ==
-        == == == == == == == == == == == == == == ==
-    = Second meeting(Tasks : Nov 20)
+===============================================================================
+Second meeting (Tasks : Nov 20)
 
-      == == == == == == == == == == == == == == == == == == == == == == == == ==
-      == == == == == == == == == == == == == ==
-    =
+===============================================================================
 
-        ##Code Commentary
+## Code Commentary
 
-    ##Problems encountered
+## Problems encountered
