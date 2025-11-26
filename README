@@ -9,6 +9,9 @@ Professor: Jan Schaumann
 
 ===============================================================================
 First meeting (Tasks : Nov 15)
+
+Participants: Marcos, Joshua, Guillaume
+
 Marco = CGI / Directory listing
 Guillaume = Networking pre-work and tinkering
 Joshua = parsing of the options, networking setup and daemonization / 1st PR
@@ -21,18 +24,49 @@ Weekly online meeting on weekends to discuss project advancement, problems,
 bugs/issues, task repartition.
 
 - Joshua claimed to be the less experienced in Networking so he will start by 
-handling simple task and logic, as well as some network setup and 
-daemonization; he will start the option parsing.
+  handling simple task and logic, as well as some network setup and 
+  daemonization; he will start the option parsing.
 - Marco wants to tackle CGI, but Networking needs to be done first before the 
-snapshot.
+  snapshot.
 - Guillaume will do some research on networking, sockets, how to connect, 
-try to tinker and create code snippets that could be integrated.
+  try to tinker and create code snippets that could be integrated.
 
 Next PR: Marcos or Guillaume
 ===============================================================================
 
 ===============================================================================
 Second meeting (Tasks : Nov 20)
+
+Participants: Marcos, Joshua
+
+Notes:
+
+- Joshua will finish up bullet point 2 today and have ground work for Guillaume 
+  to begin bullet point 3 from HTTP slides. 
+- Marcos and Joshua agreed to redesign network loop structure such that instead 
+  of two functions to handle daemon and debug we simply have a start_server 
+  function with a paramter to signal which server type it is and perform the 
+  required logic for either.
+- Marcos and Guillaume may have a call November 21st or 22nd to discuss bullet 
+  point 3 and next steps before checkpoint due.
+===============================================================================
+
+
+===============================================================================
+Second meeting (Tasks : Nov 21)
+
+Participants: Marcos, Guillaume
+
+Notes: 
+
+- Marcos and Guillaume did a quick overview of the current code base after Josh
+  merged his branch.
+- Guillaume will take the next PR focusing on request parsing and handling. 
+- Marcos will, after Guillaume, will begin the CGI branch development.
+- Guillaume mentioned he may work on a branch for testing to make testing sws 
+  easier.
+- Next meeting to be sometime next week to discuss next steps, current stage of
+  code base, and what Josh and Marcos will do next
 
 ===============================================================================
 
