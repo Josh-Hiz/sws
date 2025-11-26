@@ -228,10 +228,12 @@ create_socket(State *state, int *isv6)
 void
 reap()
 {
-    /* Lecture 07-signals slides suggest that signals might get merged. So we reap in a loop.
-	 * See https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
-	 */
-	while (waitpid(-1, NULL, WNOHANG) > 0);
+    /* Lecture 07-signals slides suggest that signals might get merged. So we
+     * reap in a loop. See
+     * https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
+     */
+    while (waitpid(-1, NULL, WNOHANG) > 0)
+        ;
 }
 
 // TODO: read the whole request and pass the created data
@@ -243,6 +245,8 @@ read_request(int fd)
     char *err_chck;
     char buf[READSIZE];
     int bytes_read = 1, req_size;
+
+    memset(&buf, 0, READSIZE);
 
     /* Init the request_buffer */
     req_buffer = calloc(1, sizeof(char));
@@ -299,6 +303,14 @@ handle_connection_v6(int fd, struct sockaddr_in6 client)
     HttpRequest *request;
     char *data = read_request(fd);
     request = parse_request(data);
+
+    // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
+
+    if (request == NULL) {
+        // TODO : THROW BAD REQUEST (400)
+        fprintf(stderr, "ill-formated request\n");
+    }
+
     free_request(request);
     free(data);
 
@@ -313,6 +325,14 @@ handle_connection_v4(int fd, struct sockaddr_in client)
     HttpRequest *request;
     char *data = read_request(fd);
     request = parse_request(data);
+
+    // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
+
+    if (request == NULL) {
+        // TODO : THROW BAD REQUEST (400)
+        fprintf(stderr, "ill-formated request\n");
+    }
+
     free_request(request);
     free(data);
 
@@ -364,7 +384,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
             } else {
                 handle_connection_v4(fd, v4client);
             }
-        	exit(EXIT_SUCCESS);
+            exit(EXIT_SUCCESS);
         }
     } else {
         /* call handleConnection but no forking */
@@ -401,7 +421,7 @@ start_server(State *state)
             handle_socket(sock, anyOrV6, state->d);
         }
     } else {
-		/* DAEMON */
+        /* DAEMON */
         /* Might need to change some of this if required */
         if (signal(SIGCHLD, reap) == SIG_ERR) {
             fprintf(stderr, "signal failed: %s\n", strerror(errno));
@@ -438,7 +458,7 @@ main(int argc, char *argv[])
 {
     int status;
     State state;
-	char *abs_path;
+    char *abs_path;
 
     setprogname(argv[0]);
 
@@ -475,61 +495,61 @@ main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-	/* If not in debug mode, we gotta grab absolute paths for dir, cgi dir,
-	 * and log file. */
-	if (!state.d) {
-		/* Get absolute path to the serve directory */
-		abs_path = realpath(state.dir, NULL);
-		if (abs_path == NULL) {
-			fprintf(stderr, "Error finding absolute path for dir '%s': %s\n",
-			        state.dir, strerror(errno));
-			return EXIT_FAILURE;
-		}
-		state.dir = abs_path;
+    /* If not in debug mode, we gotta grab absolute paths for dir, cgi dir,
+     * and log file. */
+    if (!state.d) {
+        /* Get absolute path to the serve directory */
+        abs_path = realpath(state.dir, NULL);
+        if (abs_path == NULL) {
+            fprintf(stderr, "Error finding absolute path for dir '%s': %s\n",
+                    state.dir, strerror(errno));
+            return EXIT_FAILURE;
+        }
+        state.dir = abs_path;
 
-		/* Get absolute path to the cgi directory if given */
-		if (state.c != NULL) {
-			abs_path = realpath(state.c, NULL);
-			if (abs_path == NULL) {
-				fprintf(
-					stderr, "Error finding absolute path for cgi '%s': %s\n",
-					state.c, strerror(errno));
-				return EXIT_FAILURE;
-			}
-			state.c = abs_path;
-		}
+        /* Get absolute path to the cgi directory if given */
+        if (state.c != NULL) {
+            abs_path = realpath(state.c, NULL);
+            if (abs_path == NULL) {
+                fprintf(stderr,
+                        "Error finding absolute path for cgi '%s': %s\n",
+                        state.c, strerror(errno));
+                return EXIT_FAILURE;
+            }
+            state.c = abs_path;
+        }
 
-		/* Get absolute path to the log file if given */
-		if (state.l != NULL) {
-			abs_path = realpath(state.l, NULL);
-			if (abs_path == NULL) {
-				fprintf(
-					stderr, "Error finding absolute path for log '%s': %s\n",
-					state.l, strerror(errno));
-				return EXIT_FAILURE;
-			}
-			state.l = abs_path;
-		}
-	}
+        /* Get absolute path to the log file if given */
+        if (state.l != NULL) {
+            abs_path = realpath(state.l, NULL);
+            if (abs_path == NULL) {
+                fprintf(stderr,
+                        "Error finding absolute path for log '%s': %s\n",
+                        state.l, strerror(errno));
+                return EXIT_FAILURE;
+            }
+            state.l = abs_path;
+        }
+    }
 
 
-	/* Initialize logging to file or stdout as needed. */
-	if (state.d) {
+    /* Initialize logging to file or stdout as needed. */
+    if (state.d) {
         init_logging_stdout();
-	} else if (state.l != NULL) {
-		if (!init_logging_file(state.l)) {
-			fprintf(stderr, "Failed to initialize logging to '%s': %s\n",
-			        state.l, strerror(errno));
-			return EXIT_FAILURE;
-		}
-	}
+    } else if (state.l != NULL) {
+        if (!init_logging_file(state.l)) {
+            fprintf(stderr, "Failed to initialize logging to '%s': %s\n",
+                    state.l, strerror(errno));
+            return EXIT_FAILURE;
+        }
+    }
 
-	/* If debug is not enabled, Daemonize sws, change directory to root "/",
-	 * and close and redirect fd's to /dev/null */
-	if (!state.d && daemon(0, 0) == -1) {
-		fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
-		return EXIT_FAILURE;
-	}
+    /* If debug is not enabled, Daemonize sws, change directory to root "/",
+     * and close and redirect fd's to /dev/null */
+    if (!state.d && daemon(0, 0) == -1) {
+        fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
+        return EXIT_FAILURE;
+    }
 
     status = start_server(&state);
 

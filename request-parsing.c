@@ -12,13 +12,7 @@
  * fieldtag
  *
  * Note :
- * 	fieldtag value :
- * 		0 : method field
- * 		1 : request uri field
- * 		2 : http version field
- * 		3 : if_modified_since date
- *
- * 	anything other tag will be invalid and will not have any effect,
+ * 	any other tag will be invalid and will not have any effect,
  * 	request will be unchanged. no string will be allocated if fieldtag
  * 	is invalid
  *
@@ -31,18 +25,25 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
      * otherwise leave with error.
      */
     if (fieldtag < 3) {
+        char *field = strdup(str);
+        MethodId methodid = UNKNOWN;
         switch (fieldtag) {
-        case 0:
-            request->method = strdup(str);
+        case METHOD:
+            if (strcmp(str, "GET") == 0) {
+                methodid = GET;
+            } else if (strcmp(str, "HEAD") == 0) {
+                methodid = HEAD;
+            }
+            request->method = methodid;
             break;
-        case 1:
-            request->uri = strdup(str);
+        case URI:
+            request->uri = field;
             break;
-        case 2:
-            request->http_version = strdup(str);
+        case HTTP_VER:
+            request->http_version = field;
             break;
-        case 3:
-            request->if_modified_since_date = strdup(str);
+        case IF_M_DATE:
+            request->if_modified_since_date = field;
             break;
         default:
             /* Not reached */
@@ -55,62 +56,75 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
  * as it was a request header (more info see RFC1945 section 5.1).
  *
  * return EXIT_SUCCESS (0) on success
- * return EXIT_FAILURE (1) on failure
+ * return EXIT_FAILURE (1) on failure (ill formated request header)
  *
- * Note : None
+ * Note : Every header that is not If-modified-since are ignored
+ * and EXIT_SUCCESS is returned
  */
 static int
 parse_request_header(HttpRequest *request, char *line, int *pos)
 {
-    char *ptr = line;
-    char *end = strchr(ptr, ':');
+    char *end = line;
+    char saved = 0;
+    char *field = line;
+    char *value = NULL;
+    char *split = NULL;
 
-    if (end == NULL) {
-        // TODO: SEND A BAD REQUEST ERROR (400)
-        return EXIT_FAILURE;
-    }
-
-    *end = '\0';
-
-    if (strcmp(ptr, "If-Modified-Since") != 0) {
-        // TODO: SEND A BAD REQUEST ERROR (400)
-        return EXIT_FAILURE;
-    }
-
-    /*
-     * update pointers so that ptr is aligned on the start of
-     * the value field of the header
-     * +1 to skip that extra space
-     */
-    end++;
-    ptr = end;
-
-    /* skip to the value of the header */
+    /* place end at the end of the header */
     while (strncmp(end, "\r\n", 2) != 0) {
         end++;
         if (*end == '\0') {
-            // TODO: SEND A BAD REQUEST ERROR (400)
             return EXIT_FAILURE;
         }
     }
+    /*
+     * skip the crlf (\r\n) and save the next header
+     * starting char
+     */
+    end += 2;
+    saved = *end;
     *end = '\0';
 
-    /* place the cursor where we stopped the parsing of the header */
-    *pos += (end - line) + 1;
-
-    if (*ptr != '\0') {
-        request->if_modified_since_date = strdup(ptr);
-        return EXIT_SUCCESS;
-    } else {
+    /*
+     * place split on the ':' indicating the middle of
+     * the header
+     */
+    split = strchr(field, ':');
+    if (split == NULL) {
         return EXIT_FAILURE;
     }
+    *split = '\0';
+
+    if (strcmp(field, "If-Modified-Since") == 0) {
+
+        /* place value after the splitting char */
+        value = (split + 1);
+        /* skip to the value of the header */
+        while (strncmp(value, "\r\n", 2) != 0) {
+            value++;
+        }
+
+        *value = '\0';
+        split++;
+        /* place the  where we stopped the parsing of the header */
+        if (*split != '\0') {
+            request->if_modified_since_date = strdup(split);
+        }
+        split--;
+        *value = '\r';
+    }
+    *split = ':';
+    *pos += (end - line);
+    *end = saved;
+
+    return EXIT_SUCCESS;
 }
 
 /* parse_request_line : this routine parse the string argument line
  * as it was a request line (more info see RFC1945 section 5.1).
  *
  * return EXIT_SUCCESS (0) on success
- * return EXIT_FAILURE (1) on failure
+ * return EXIT_FAILURE (1) on failure (ill formated request line)
  *
  * Note : None
  */
@@ -146,40 +160,21 @@ parse_request_line(HttpRequest *request, char *line, int *pos)
      * it means the request line was ill formated.
      */
     if (fieldtag <= 1 || fieldtag >= 3) {
-        // TODO: SEND BACK A BAD REQUEST ERROR (400) TO CLIENT
         return EXIT_FAILURE;
     }
 
     return EXIT_SUCCESS;
 }
 
-// TODO: REMOVE BEFORE PR
-void
-log_parse_request(HttpRequest *request)
-{
-    if (request == NULL) {
-        return;
-    }
-
-    printf("REQUEST AFTER PARSING:\n");
-    printf("Method requested (ptr: %p): '%s'\n", (void *)request->method,
-           request->method);
-    printf("Request uri (ptr: %p): '%s'\n", (void *)request->uri, request->uri);
-    printf("Http version (ptr: %p): '%s'\n", (void *)request->http_version,
-           request->http_version);
-    printf("If_modified_since date (ptr: %p): '%s'\n",
-           (void *)request->if_modified_since_date,
-           request->if_modified_since_date);
-    return;
-}
-
+/* free_request : this routine free the HttpRequest struct
+ * pointed by 'request' pointer.
+ *
+ * Note : None
+ */
 void
 free_request(HttpRequest *request)
 {
     if (request != NULL) {
-        if (request->method) {
-            free(request->method);
-        }
         if (request->uri) {
             free(request->uri);
         }
@@ -193,6 +188,11 @@ free_request(HttpRequest *request)
     }
 }
 
+/* parse_request : this routine create and return an HttpRequest struct
+ * by parsing the request received from the client pointed by 'data' pointer
+ *
+ * Note : if the parser fail to understand the request it return NULL.
+ */
 HttpRequest *
 parse_request(char *data)
 {
@@ -200,32 +200,26 @@ parse_request(char *data)
     HttpRequest *request = calloc(1, sizeof(HttpRequest));
 
     if (request == NULL) {
-        fprintf(stderr, "error while parsing request %s", strerror(errno));
         return NULL;
     }
 
     /* Parse the request line */
     if (parse_request_line(request, data, &pos)) {
-        fprintf(stderr, "ill-formated request\n");
+        free_request(request);
         return NULL;
     }
     data += pos;
 
-    /* Try to parse the rest as a header request */
-    if ((strcmp(data, "\r\n") != 0) &&
-        parse_request_header(request, data, &pos)) {
-        fprintf(stderr, "ill-formated request\n");
-        return NULL;
-    }
-    data += pos;
-
-    if (*data != '\0' && strcmp(data, "\r\n") != 0) {
-        // TODO: SEND BACK A BAD REQUEST ERROR²
-        fprintf(stderr, "ill-formated header in request\n");
-        return NULL;
+    /* while there is header to parse, parse them */
+    while (*data != 0 && (strcmp(data, "\r\n") != 0)) {
+        pos = 0;
+        if (parse_request_header(request, data, &pos)) {
+            free_request(request);
+            return NULL;
+        }
+        data += pos;
     }
 
-    log_parse_request(request);
 
-    return NULL;
+    return request;
 }

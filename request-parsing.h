@@ -1,9 +1,34 @@
 #ifndef REQUEST_PARSING_H
 #define REQUEST_PARSING_H
 
+/* 
+ * enum used for httpRequest field Identification
+ *
+ * fieldtag value :
+ * 		0 : method field
+ * 		1 : request uri field
+ * 		2 : http version field
+ * 		3 : if_modified_since date
+ *
+ */
+typedef enum FieldtagId {
+	METHOD = 0,
+	URI = 1,
+	HTTP_VER = 2,
+	IF_M_DATE = 3,
+} FieldtagId;
+
+
+/* Enum for the method identification */
+typedef enum MethodId {
+    GET = 0,
+    HEAD = 1,
+    UNKNOWN = -1,
+} MethodId;
+
 /* Structure used for parsing http requests. */
 typedef struct HttpRequest {
-    char *method;
+    MethodId method;
     char *uri;
     char *http_version;
     char *if_modified_since_date;
@@ -47,5 +72,4 @@ typedef struct HttpRequest {
  */
 HttpRequest *parse_request(char *data);
 void free_request(HttpRequest *request);
-
 #endif /* !REQUEST_PARSING_H */
