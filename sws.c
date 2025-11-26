@@ -103,23 +103,34 @@ parse_options(State *state, int argc, char *argv[])
             state->l = optarg;
             break;
         case 'p':
+            /* By getopt() an argument will be given to port_number otherwise failure */
+
             /* Parse to valid unsigned short. */
             port_number = strtol(optarg, &ep, 10);
-            if (port_number < 0 || *ep != '\0' ||
-                (errno == ERANGE &&
-                 (port_number == LONG_MAX || port_number == LONG_MIN))) {
-                fprintf(stderr, "Illegal port number '%s' provided\n", optarg);
+            
+            /* https://man7.org/linux/man-pages/man3/strtol.3.html */
+            
+            /* "If nptr is not '\0' but endptr is '\0' on return, the string is valid" */
+            if(*ep != '\0') {
+                fprintf(stderr, "Parsing port number failed\n");
                 return EXIT_FAILURE;
             }
-            /* port_number must be within bounds to avoid value loss during
-             * casting. */
-            if (port_number > USHRT_MAX) {
-                fprintf(
-                 stderr,
-                 "Port number '%s' out of bounds, must be between 0-65535\n",
-                 optarg);
+            
+            /* 
+             * "If underflow occurs, strtol returns LONG_MIN, if overflow occurs
+             * strtol returns LONG_MAX, in both cases errno is set to ERANGE"
+             */
+            if(errno == ERANGE && (port_number == LONG_MAX || port_number == LONG_MIN)) {
+                fprintf(stderr, "Invalid port number provided: %s\n", strerror(errno));
                 return EXIT_FAILURE;
             }
+
+            /* Port numbers range from 0 to 65535, same as unsigned short */
+            if(port_number < 0 || port_number > 65535) {
+                fprintf(stderr, "Invalid port number range, must be between 0-65535\n");
+                return EXIT_FAILURE;
+            }
+
             state->p = (unsigned short)port_number;
             break;
         default:
