@@ -224,10 +224,11 @@ handle_connection_v4(int fd, struct sockaddr_in client)
     if (response != NULL) {
         // Construct HTTP response string
         char response_header[256];
+
+        //TODO: actually do this to specs, need Server, Date, Content-Type, etc
         int header_length = snprintf(response_header, sizeof(response_header),
-                                     "HTTP/1.1 %d %s\r\n"
+                                     "HTTP/1.0 %d %s\r\n"
                                      "Content-Length: %d\r\n"
-                                     "Connection: close\r\n"
                                      "\r\n",
                                      response->status_code,
                                      response->reason_text,
