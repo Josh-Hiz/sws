@@ -16,6 +16,7 @@
 
 #include "logging.h"
 #include "request-parsing.h"
+#include "requests/request-resolving.h"
 
 #define BACKLOG 10
 
@@ -23,125 +24,6 @@
  * parsing, it's also a standard for most filesystem I/O */
 #define READSIZE 4096
 
-/*
- * Attempts to parse an IP address string and return success if address is
- * valid, failure otherwise.
- */
-int
-check_ip_address(const char *address)
-{
-    struct in_addr v4addr;
-    struct in6_addr v6addr;
-
-    if (inet_pton(AF_INET, address, &v4addr) == 1) {
-        return EXIT_SUCCESS;
-    } else if (inet_pton(AF_INET6, address, &v6addr) == 1) {
-        return EXIT_SUCCESS;
-    } else {
-        fprintf(stderr, "IP address '%s' is invalid IPV4 or IPV6 address\n",
-                address);
-        return EXIT_FAILURE;
-    }
-}
-
-/*
- * Checks that a given file path exists and is a directory.
- */
-int
-check_directory_exists(const char *dirpath)
-{
-    struct stat path_stat;
-
-    if (stat(dirpath, &path_stat) == -1) {
-        fprintf(stderr, "Cannot run stat on '%s': %s\n", dirpath,
-                strerror(errno));
-        return EXIT_FAILURE;
-    }
-    if (!S_ISDIR(path_stat.st_mode)) {
-        fprintf(stderr, "Path '%s' is not a directory\n", dirpath);
-        return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
-}
-
-/*
- * Parse CLI-options given to sws, will fail if any arguments given are invalid
- * and success otherwise. Will ensure that all arguments given are parsed and
- * valid.
- */
-int
-parse_options(State *state, int argc, char *argv[])
-{
-    int ch;
-    long port_number;
-    char *ep;
-
-    while ((ch = getopt(argc, argv, "dhc:i:l:p:")) != -1) {
-        switch (ch) {
-        case 'd':
-            state->d = true;
-            break;
-        case 'h':
-            state->h = true;
-            return EXIT_SUCCESS;
-        case 'c':
-            if (check_directory_exists(optarg) != EXIT_SUCCESS) {
-                return EXIT_FAILURE;
-            }
-            state->c = optarg;
-            break;
-        case 'i':
-            if (check_ip_address(optarg) == EXIT_FAILURE) {
-                return EXIT_FAILURE;
-            }
-            state->i = optarg;
-            break;
-        case 'l':
-            /* The file name can be anything with or without extension. The
-             * logging should check if the file exists or not. */
-            state->l = optarg;
-            break;
-        case 'p':
-            /* By getopt() an argument will be given to port_number otherwise failure */
-
-            /* Parse to valid unsigned short. */
-            port_number = strtol(optarg, &ep, 10);
-            
-            /* https://man7.org/linux/man-pages/man3/strtol.3.html */
-            
-            /* "If nptr is not '\0' but endptr is '\0' on return, the string is valid" */
-            if(*ep != '\0') {
-                fprintf(stderr, "Parsing port number failed\n");
-                return EXIT_FAILURE;
-            }
-            
-            /* 
-             * "If underflow occurs, strtol returns LONG_MIN, if overflow occurs
-             * strtol returns LONG_MAX, in both cases errno is set to ERANGE"
-             */
-            if(errno == ERANGE && (port_number == LONG_MAX || port_number == LONG_MIN)) {
-                fprintf(stderr, "Invalid port number provided: %s\n", strerror(errno));
-                return EXIT_FAILURE;
-            }
-
-            /* Port numbers range from 0 to 65535, same as unsigned short */
-            if(port_number < 0 || port_number > 65535) {
-                fprintf(stderr, "Invalid port number range, must be between 0-65535\n");
-                return EXIT_FAILURE;
-            }
-
-            state->p = (unsigned short)port_number;
-            break;
-        default:
-            printf("Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] "
-                   "dir\n");
-            return EXIT_FAILURE;
-        }
-    }
-
-    return EXIT_SUCCESS;
-}
 
 /*
  * Creates the server socket for clients to connect to, its settings depend on
@@ -186,7 +68,7 @@ create_socket(State *state, int *isv6)
 
         v4sin->sin_family = AF_INET;
         v4sin->sin_addr.s_addr =
-         (state->i != NULL) ? inet_addr(state->i) : INADDR_ANY;
+                (state->i != NULL) ? inet_addr(state->i) : INADDR_ANY;
         v4sin->sin_port = htons(state->p);
 
         s = v4sin;
@@ -243,8 +125,7 @@ reap()
      * reap in a loop. See
      * https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
      */
-    while (waitpid(-1, NULL, WNOHANG) > 0)
-        ;
+    while (waitpid(-1, NULL, WNOHANG) > 0);
 }
 
 // TODO: read the whole request and pass the created data
@@ -336,6 +217,36 @@ handle_connection_v4(int fd, struct sockaddr_in client)
     HttpRequest *request;
     char *data = read_request(fd);
     request = parse_request(data);
+
+    HTTPResponse *response = resolve_request(request);
+
+    // Send response back to client
+    if (response != NULL) {
+        // Construct HTTP response string
+        char response_header[256];
+        int header_length = snprintf(response_header, sizeof(response_header),
+                                     "HTTP/1.1 %d %s\r\n"
+                                     "Content-Length: %d\r\n"
+                                     "Connection: close\r\n"
+                                     "\r\n",
+                                     response->status_code,
+                                     response->reason_text,
+                                     response->body_length);
+
+        // Send header
+        send(fd, response_header, header_length, 0);
+
+        // Send body if it exists
+        if (response->body != NULL && response->body_length > 0) {
+            send(fd, response->body, response->body_length, 0);
+        }
+
+        // Free response body if allocated
+        if (response->body != NULL) {
+            free(response->body);
+        }
+        free(response);
+    }
 
     // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
 
@@ -469,101 +380,59 @@ main(int argc, char *argv[])
 {
     int status;
     State state;
-    char *abs_path;
 
     setprogname(argv[0]);
 
-    state.dir = NULL;
-    state.c = NULL;
-    state.i = NULL;
-    state.l = NULL;
-    state.h = false;
-    state.d = false;
-    state.p = 8080;
+    init_state();
 
-    /* Parse options to ensure that all arguments are given. */
-    if (parse_options(&state, argc, argv) != EXIT_SUCCESS) {
+    if (!parse_cli_options(argc, argv)) {
+        cleanup_state();
         return EXIT_FAILURE;
     }
 
-    if (state.h) {
-        printf(
-         "Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] dir\n");
+    if (g_state.h) {
+        print_usage();
+        cleanup_state();
         return EXIT_SUCCESS;
     }
 
-    if (optind == argc - 1) {
-        state.dir = argv[optind];
-    } else {
-        /* If required dir string is not provided then error. */
-        printf(
-         "Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] dir\n");
+    if (!validate_state()) {
+        cleanup_state();
         return EXIT_FAILURE;
     }
 
-    /* Ensure the directory we want to serve from also exists. */
-    if (check_directory_exists(state.dir) != EXIT_SUCCESS) {
+    /* Resolve absolute paths if not in debug mode */
+    if (!resolve_absolute_paths()) {
+        cleanup_state();
         return EXIT_FAILURE;
-    }
-
-    /* If not in debug mode, we gotta grab absolute paths for dir, cgi dir,
-     * and log file. */
-    if (!state.d) {
-        /* Get absolute path to the serve directory */
-        abs_path = realpath(state.dir, NULL);
-        if (abs_path == NULL) {
-            fprintf(stderr, "Error finding absolute path for dir '%s': %s\n",
-                    state.dir, strerror(errno));
-            return EXIT_FAILURE;
-        }
-        state.dir = abs_path;
-
-        /* Get absolute path to the cgi directory if given */
-        if (state.c != NULL) {
-            abs_path = realpath(state.c, NULL);
-            if (abs_path == NULL) {
-                fprintf(stderr,
-                        "Error finding absolute path for cgi '%s': %s\n",
-                        state.c, strerror(errno));
-                return EXIT_FAILURE;
-            }
-            state.c = abs_path;
-        }
-
-        /* Get absolute path to the log file if given */
-        if (state.l != NULL) {
-            abs_path = realpath(state.l, NULL);
-            if (abs_path == NULL) {
-                fprintf(stderr,
-                        "Error finding absolute path for log '%s': %s\n",
-                        state.l, strerror(errno));
-                return EXIT_FAILURE;
-            }
-            state.l = abs_path;
-        }
     }
 
 
     /* Initialize logging to file or stdout as needed. */
-    if (state.d) {
+    if (g_state.d) {
         init_logging_stdout();
-    } else if (state.l != NULL) {
-        if (!init_logging_file(state.l)) {
+    } else if (g_state.l != NULL) {
+        if (!init_logging_file(g_state.l)) {
             fprintf(stderr, "Failed to initialize logging to '%s': %s\n",
-                    state.l, strerror(errno));
+                    g_state.l, strerror(errno));
+            cleanup_state();
             return EXIT_FAILURE;
         }
     }
 
     /* If debug is not enabled, Daemonize sws, change directory to root "/",
      * and close and redirect fd's to /dev/null */
-    if (!state.d && daemon(0, 0) == -1) {
+    if (!g_state.d && daemon(0, 0) == -1) {
         fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
+        cleanup_logging();
+        cleanup_state();
         return EXIT_FAILURE;
     }
 
     status = start_server(&state);
 
     cleanup_logging();
+    cleanup_state();
+
     return status;
 }

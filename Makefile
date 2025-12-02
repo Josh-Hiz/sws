@@ -2,7 +2,7 @@ CFLAGS = -Wall -Werror -Wextra -O0
 DEBUG_FLAGS = ${CFLAGS} -g -fsanitize=leak
 CC = gcc
 
-SOURCES = sws.c logging.c request-parsing.c
+SOURCES = sws.c logging.c config-state.c request-parsing.c
 TARGET = sws
 OBJ = ${SOURCES:.c=.o}
 
