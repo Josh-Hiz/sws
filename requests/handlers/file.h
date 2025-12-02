@@ -1,0 +1,7 @@
+#ifndef FILE_H
+#define FILE_H
+#include "../request-resolving.h"
+
+HTTPResponse *file_handler(HttpRequest *request);
+
+#endif //FILE_H
