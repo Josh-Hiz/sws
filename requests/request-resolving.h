@@ -13,4 +13,6 @@ typedef struct HTTPResponse
 
 HTTPResponse *resolve_request(HttpRequest *request);
 
+HTTPResponse *generate_response(int status_code, char *reason_text, char *body, int body_length);
+
 #endif //REQUEST_RESOLVING_H
