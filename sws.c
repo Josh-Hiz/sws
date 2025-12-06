@@ -24,6 +24,8 @@
  * parsing, it's also a standard for most filesystem I/O */
 #define READSIZE 4096
 
+/* sws version */
+#define VERSION "1.0"
 
 /*
  * Creates the server socket for clients to connect to, its settings depend on
@@ -217,6 +219,11 @@ handle_connection_v4(int fd, struct sockaddr_in client)
     HttpRequest *request;
     char *data = read_request(fd);
     request = parse_request(data);
+    time_t rn;
+    struct tm *gmt;
+    /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
+    /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes for safety */
+    char datebuffer[50];
 
     HTTPResponse *response = resolve_request(request);
 
@@ -225,13 +232,27 @@ handle_connection_v4(int fd, struct sockaddr_in client)
         // Construct HTTP response string
         char response_header[256];
 
-        //TODO: actually do this to specs, need Server, Date, Content-Type, etc
+        /* TODO Required fields left to implement:
+         * 3. Last-Modified: Files last modification date, we might need to just carry this value from stat
+         * 4. Content-Type: Same thing with last modified carry it through from magic() 
+        */
+
+        /* Get current timestamp in GMT */
+        time(&rn);
+        gmt = gmtime(&rn);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+
         int header_length = snprintf(response_header, sizeof(response_header),
                                      "HTTP/1.0 %d %s\r\n"
+                                     "Date: %s\r\n"
+                                     "Server: %s/%s\r\n"
                                      "Content-Length: %d\r\n"
                                      "\r\n",
                                      response->status_code,
                                      response->reason_text,
+                                     datebuffer,
+                                     getprogname(),
+                                     VERSION,
                                      response->body_length);
 
         // Send header
@@ -248,8 +269,6 @@ handle_connection_v4(int fd, struct sockaddr_in client)
         }
         free(response);
     }
-
-    // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
 
     if (request == NULL) {
         // TODO : THROW BAD REQUEST (400)
