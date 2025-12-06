@@ -223,14 +223,18 @@ resolve_request(HttpRequest *request)
 
         if (dir_check == 1) {
             response = directory_handler(request);
+            free(resolved_path);
         } else if (file_check == 1) {
             response = file_handler(request);
+            free(resolved_path);
         } else if (dir_check == -1 || file_check == -1) {
             // path doesn't exist or can't be accessed
             response = generate_response(404, "Not Found", NULL, 0);
+            free(resolved_path);
         } else {
             // not regular file nor dir (maybe special file?)
             response = generate_response(403, "Forbidden", NULL, 0);
+            free(resolved_path);
         }
     }
 

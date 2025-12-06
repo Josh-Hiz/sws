@@ -30,7 +30,7 @@
  * the CLI arguments given to sws-state.
  */
 int
-create_socket(State *state, int *isv6)
+create_socket(int *isv6)
 {
     int domain;
     int sock;
@@ -46,10 +46,10 @@ create_socket(State *state, int *isv6)
 
     ip_address_set = 6;
 
-    if (state->i != NULL) {
-        if (inet_pton(AF_INET, state->i, &v4addr) == 1) {
+    if (g_state.i != NULL) {
+        if (inet_pton(AF_INET, g_state.i, &v4addr) == 1) {
             ip_address_set = 4;
-        } else if (inet_pton(AF_INET6, state->i, &v6addr) == 1) {
+        } else if (inet_pton(AF_INET6, g_state.i, &v6addr) == 1) {
             ip_address_set = 6;
         }
     }
@@ -68,8 +68,8 @@ create_socket(State *state, int *isv6)
 
         v4sin->sin_family = AF_INET;
         v4sin->sin_addr.s_addr =
-                (state->i != NULL) ? inet_addr(state->i) : INADDR_ANY;
-        v4sin->sin_port = htons(state->p);
+                (g_state.i != NULL) ? inet_addr(g_state.i) : INADDR_ANY;
+        v4sin->sin_port = htons(g_state.p);
 
         s = v4sin;
         s_size = sizeof(*v4sin);
@@ -79,8 +79,8 @@ create_socket(State *state, int *isv6)
 
         v6sin->sin6_family = AF_INET6;
 
-        if (state->i != NULL) {
-            if (inet_pton(AF_INET6, state->i, &v6addr) <= 0) {
+        if (g_state.i != NULL) {
+            if (inet_pton(AF_INET6, g_state.i, &v6addr) <= 0) {
                 fprintf(stderr, "inet_pton failed: %s\n", strerror(errno));
                 return -1;
             }
@@ -89,11 +89,11 @@ create_socket(State *state, int *isv6)
             v6sin->sin6_addr = in6addr_any;
         }
 
-        v6sin->sin6_port = htons(state->p);
+        v6sin->sin6_port = htons(g_state.p);
         s = v6sin;
         s_size = sizeof(*v6sin);
 
-        if (state->i == NULL) {
+        if (g_state.i == NULL) {
             v6only = 0;
             *isv6 = 0;
             if (setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (void *)&v6only,
@@ -295,7 +295,6 @@ handle_socket(int sock, int anyOrV6, bool debug)
         }
     }
 
-    /* TODO: How do you want to handle errors here */
     if (!debug) {
         if ((pid = fork()) < 0) {
             fprintf(stderr, "fork has failed: %s\n", strerror(errno));
@@ -323,7 +322,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
  * Initialize the server and begin accepting connections.
  */
 int
-start_server(State *state)
+start_server()
 {
     int anyOrV6;
     int isv6;
@@ -332,16 +331,16 @@ start_server(State *state)
     fd_set ready;
     struct timeval to;
 
-    if ((sock = create_socket(state, &isv6)) == -1) {
+    if ((sock = create_socket(&isv6)) == -1) {
         return EXIT_FAILURE;
     }
 
     anyOrV6 = (isv6 == 0 || isv6 == 6) ? true : false;
 
     /* DEBUG */
-    if (state->d) {
+    if (g_state.d) {
         while (true) {
-            handle_socket(sock, anyOrV6, state->d);
+            handle_socket(sock, anyOrV6, g_state.d);
         }
     } else {
         /* DAEMON */
@@ -362,7 +361,7 @@ start_server(State *state)
                 continue;
             }
             if (FD_ISSET(sock, &ready)) {
-                handle_socket(sock, anyOrV6, state->d);
+                handle_socket(sock, anyOrV6, g_state.d);
             } else {
                 printf("Idly sitting waiting for connections");
             }
@@ -380,7 +379,6 @@ int
 main(int argc, char *argv[])
 {
     int status;
-    State state;
 
     setprogname(argv[0]);
 
@@ -430,7 +428,7 @@ main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    status = start_server(&state);
+    status = start_server();
 
     cleanup_logging();
     cleanup_state();

@@ -8,7 +8,7 @@
 #include "config-state.h"
 
 
-int create_socket(State *state, int *isv6);
+int create_socket(int *isv6);
 
 void reap();
 
@@ -18,6 +18,6 @@ void handle_connection_v4(int fd, struct sockaddr_in client);
 
 void handle_socket(int sock, int anyOrV6, bool debug);
 
-int start_server(State *state);
+int start_server();
 
 #endif /* _SWS_H_ */
