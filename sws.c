@@ -258,8 +258,8 @@ handle_connection_v4(int fd, struct sockaddr_in client)
         // Send header
         send(fd, response_header, header_length, 0);
 
-        // Send body if it exists
-        if (response->body != NULL && response->body_length > 0) {
+        // Send body if it exists AND if request type is GET
+        if (response->body != NULL && response->body_length > 0 && request->method == GET) {
             send(fd, response->body, response->body_length, 0);
         }
 

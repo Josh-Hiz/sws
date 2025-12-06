@@ -222,21 +222,19 @@ resolve_request(HttpRequest *request)
         int file_check = is_file_request(resolved_path);
 
         if (dir_check == 1) {
-            response = directory_handler(request);
-            free(resolved_path);
+            response = directory_handler(request, resolved_path);
         } else if (file_check == 1) {
-            response = file_handler(request);
-            free(resolved_path);
+            response = file_handler(request, resolved_path);
         } else if (dir_check == -1 || file_check == -1) {
             // path doesn't exist or can't be accessed
             response = generate_response(404, "Not Found", NULL, 0);
-            free(resolved_path);
         } else {
             // not regular file nor dir (maybe special file?)
             response = generate_response(403, "Forbidden", NULL, 0);
-            free(resolved_path);
         }
     }
+    
+    free(resolved_path);
 
     // Handle null response from handlers, shouldn't happen... but just in case
     if (!response) {
