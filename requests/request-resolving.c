@@ -220,7 +220,7 @@ resolve_request(HttpRequest *request)
     } else {
         int dir_check = is_directory_request(resolved_path);
         int file_check = is_file_request(resolved_path);
-        printf("%s\n", resolved_path);
+        
         if (dir_check == 1) {
             response = directory_handler(request, resolved_path);
         } else if (file_check == 1) {

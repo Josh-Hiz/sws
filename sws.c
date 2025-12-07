@@ -240,7 +240,7 @@ handle_connection_v6(int fd, struct sockaddr_in6 client)
 
         // Send header
         send(fd, response_header, header_length, 0);
-
+        
         // Send body if it exists AND if request type is GET
         if (response->body != NULL && response->body_length > 0 && request->method == GET) {
             send(fd, response->body, response->body_length, 0);
@@ -462,17 +462,16 @@ main(int argc, char *argv[])
         return EXIT_SUCCESS;
     }
 
-    if (!validate_state()) {
-        cleanup_state();
-        return EXIT_FAILURE;
-    }
-
     /* Resolve absolute paths if not in debug mode */
     if (resolve_absolute_paths()) {
         cleanup_state();
         return EXIT_FAILURE;
     }
 
+    if (validate_state()) {
+        cleanup_state();
+        return EXIT_FAILURE;
+    }
 
     /* Initialize logging to file or stdout as needed. */
     if (g_state.d) {

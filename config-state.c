@@ -161,6 +161,13 @@ parse_cli_options(int argc, char *argv[])
             return EXIT_FAILURE;
         }
     }
+    
+    if(optind == argc - 1) {
+        g_state.dir = argv[optind];
+    } else {
+        print_usage();
+        return EXIT_FAILURE;
+    }
 
     return EXIT_SUCCESS;
 }
