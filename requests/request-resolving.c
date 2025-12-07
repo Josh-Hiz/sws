@@ -190,7 +190,7 @@ resolve_path(const char *uri, int *is_cgi)
  * directory listing handler, or simple file handler.
  */
 HTTPResponse *
-resolve_request(HttpRequest *request)
+resolve_request(HttpRequest *request, HTTPHeader *header)
 {
     if (!request) {
         return generate_response(400, "Bad Request", NULL, 0);
@@ -222,9 +222,9 @@ resolve_request(HttpRequest *request)
         int file_check = is_file_request(resolved_path);
         
         if (dir_check == 1) {
-            response = directory_handler(request, resolved_path);
+            response = directory_handler(request, resolved_path, header);
         } else if (file_check == 1) {
-            response = file_handler(request, resolved_path);
+            response = file_handler(request, resolved_path, header);
         } else if (dir_check == -1 || file_check == -1) {
             // path doesn't exist or can't be accessed
             response = generate_response(404, "Not Found", NULL, 0);

@@ -8,19 +8,22 @@
 #include <string.h>
 #include <fts.h>
 #include <errno.h>
+#include <time.h>
+#include <sys/stat.h>
 
 static int alphabetical_comparator(const FTSENT **a, const FTSENT **b){
     return strcmp((*a)->fts_name, (*b)->fts_name);
 }
 
 HTTPResponse *
-directory_handler(HttpRequest *request, char *resolved_path)
+directory_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
 {
     FTS *fts;
     FTSENT *ftchildren;
     FTSENT *ftentry;
+    FTSENT *ftdir;
     char *path[2];
-
+    
     int add_slash;
     char *index; /* HTML for dir index. */
     size_t directory_capacity;
@@ -29,22 +32,28 @@ directory_handler(HttpRequest *request, char *resolved_path)
     size_t temp_cap;
     char *new_html;
     HTTPResponse *file_handler_response;
-
+    
+    struct tm *gmt;
+    char *datebuffer;
+    
     path[0] = resolved_path;
     path[1] = NULL;
    
+    /* Utilize fts in order to run through the directory in alphabetical order. */
     fts = fts_open(path, FTS_PHYSICAL | FTS_NOCHDIR, alphabetical_comparator);
 
     if(fts == NULL) {
         return generate_response(404, "Not Found", NULL, 0);
     }
 
-    ftentry = fts_read(fts);
-    if(ftentry == NULL || ftentry->fts_info != FTS_D) {
+    /* Check if fts entry itself is considered a directory. */
+    ftdir = fts_read(fts);
+    if(ftdir == NULL || ftdir->fts_info != FTS_D) {
         fts_close(fts);
         return generate_response(404, "Not Found", NULL, 0);
     }
     
+    /* Get the children in the directory. */
     errno = 0;
     ftchildren = fts_children(fts, 0);
     if(ftchildren == NULL) {
@@ -53,7 +62,8 @@ directory_handler(HttpRequest *request, char *resolved_path)
             return generate_response(500, "Internal Server Error", NULL, 0);
         }
     }
-    
+   
+    /* Run one full pass to detect index.html */
     ftentry = ftchildren;
     while(ftentry != NULL) {
         if(ftentry->fts_name[0] == '.'){
@@ -63,7 +73,7 @@ directory_handler(HttpRequest *request, char *resolved_path)
         
         if(strcmp(ftentry->fts_name, "index.html") == 0) {
             if(ftentry->fts_info == FTS_F) {
-                file_handler_response = file_handler(request, ftentry->fts_path);
+                file_handler_response = file_handler(request, ftentry->fts_path, header);
                 fts_close(fts);
                 return file_handler_response;
             }
@@ -106,7 +116,8 @@ directory_handler(HttpRequest *request, char *resolved_path)
 
     /* 
      * The size of the actual html string + what we need to add next + null
-     * terminator, if its greater than cap it needs to realloc 
+     * terminator, if its greater than cap it needs to realloc so we can add
+     * more content to HTML. 
     */
     if(html_size + required + 1 > directory_capacity) {
         temp_cap = directory_capacity * 2;
@@ -124,7 +135,9 @@ directory_handler(HttpRequest *request, char *resolved_path)
     /* 
      * Since char * is basically an array that points to the first element, we
      * use pointer arithmetic to calculate where to write the next set of bytes
-     * for HTML. Similar to reading files.
+     * for HTML. Similar to reading files. index + html_size moves the pointer
+     * to the next position in the array to begin writing html, directory_capacity - the current html_size
+     * is the amount of bytes that need to be written to the html without going over capacity, 
     */
     required = snprintf(index + html_size, directory_capacity - html_size, 
             "<!DOCTYPE html>\n"
@@ -151,7 +164,10 @@ directory_handler(HttpRequest *request, char *resolved_path)
             ftentry = ftentry->fts_link;
             continue;
         }
-
+        /* 
+         * For each file, if its a directory add a slash to the end of it, for regular files, just
+         * replicate the logic previously for adding the initial metadata for the html. 
+        */
         add_slash = ftentry->fts_info == FTS_D;
         required = snprintf(NULL, 0, "<li>%s%s</li>\n", ftentry->fts_name, add_slash ? "/" : "");
         if(required < 0) {
@@ -182,8 +198,7 @@ directory_handler(HttpRequest *request, char *resolved_path)
         ftentry = ftentry->fts_link;
     }
 
-
-    /* Add remaining html required. */
+    /* Add remaining html required, just repeating the same thing as before. */
     required = snprintf(NULL, 0, "</ul>\n</body>\n</html>\n");
     if(required < 0) {
         free(index);
@@ -216,5 +231,15 @@ directory_handler(HttpRequest *request, char *resolved_path)
     
     fts_close(fts);
 
+    /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
+    /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes for safety */
+    datebuffer = (char *)malloc(50);
+
+    gmt = gmtime(&ftdir->fts_statp->st_mtime);            
+    strftime(datebuffer, 50, "%a, %d %b %Y %H:%M:%S GMT", gmt);
+    header->last_modified = datebuffer;
+    
+    header->content_type = strdup("text/html");
+    
     return generate_response(200, "OK", index, html_size);
 }
