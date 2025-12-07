@@ -254,6 +254,7 @@ parse_request(char *data)
     return request;
 }
 
+/* Converts MethodId enum to string and returns it. */
 char *
 get_method(MethodId *ID)
 {
