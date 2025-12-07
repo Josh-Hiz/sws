@@ -148,7 +148,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
-    content_type = magic_buffer(mag, buffer, total_read);
+    content_type = magic_file(mag, resolved_path);
 
     if (content_type == NULL) {
         free(buffer);
