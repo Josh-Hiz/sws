@@ -87,11 +87,27 @@ Notes:
 ===============================================================================
 Fifth meeting (Tasks : Dec 6)
 
-Participants: Marcos, Joshua, Guillaume
+Participants: Joshua, Guillaume
 
 Notes: 
 
--
+- Joshua and Guillaume went over current code thus far and what the current
+  objectives are for coding for today. Essentially this was a developing
+  meeting where we worked on sws for several hours.
+- Joshua and Guillaume worked together to implement several required features
+  for sws.
+- Joshua and Guillaume began with debugging and fixing any errors encountered
+  with the last branch merged to sws in order to ensure sws is relatively bug
+  free before testing other features.
+- The features completed include directory indexing, getting file content,
+  completing the header information, fixing request parsing, fixing hanging
+  connections, and went over how to properly run sws locally.
+- Guillaume has the least amount of commits between Joshua and Marcos, however
+  he has helped Joshua for several hours and providing guidance on how to 
+  implement several features as well as doing vast majority of debugging work
+  to find the areas where we need to fix the code, allowing for development
+  to continue without long blocks.
+- The only feature remains is CGI's which is Marcos's responsibility.
 ===============================================================================
 
 ## Code Commentary

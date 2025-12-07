@@ -1,3 +1,5 @@
+#include "sws.h"
+
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -15,7 +17,6 @@
 #include "logging.h"
 #include "request-parsing.h"
 #include "requests/request-resolving.h"
-#include "sws.h"
 
 #define BACKLOG 10
 
@@ -130,6 +131,7 @@ reap()
         ;
 }
 
+/* Reads the request from the client. */
 char *
 read_request(int fd)
 {
@@ -186,12 +188,32 @@ read_request(int fd)
     return req_buffer;
 }
 
+static void
+ip(struct sockaddr *client, char *buffer)
+{
+    struct sockaddr_in *v4client;
+    struct sockaddr_in6 *v6client;
+
+    switch (client->sa_family) {
+    case AF_INET:
+        v4client = (struct sockaddr_in *)client;
+        inet_ntop(AF_INET, &(v4client->sin_addr), buffer, INET_ADDRSTRLEN);
+        break;
+    case AF_INET6:
+        v6client = (struct sockaddr_in6 *)client;
+        inet_ntop(AF_INET6, &(v6client->sin6_addr), buffer, INET6_ADDRSTRLEN);
+        break;
+    default:
+        /* Should never happen, previous checks will already verify IP address
+         * validity */
+        break;
+    }
+}
+
 void
 handle_connection(int fd, struct sockaddr_in *v4client,
                   struct sockaddr_in6 *v6client)
 {
-    (void)v4client;
-    (void)v6client;
     HttpRequest *request;
     char *data;
     time_t rn;
@@ -200,11 +222,18 @@ handle_connection(int fd, struct sockaddr_in *v4client,
     /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes
      * for safety */
     char datebuffer[50];
+    char request_recieved_time[40]; /* 20 bytes required + 20 for safety */
     HTTPResponse *bad_request;
     char response_header[256];
     int header_length;
     HTTPHeader header;
-
+    char clientv6addr[INET6_ADDRSTRLEN];
+    char clientv4addr[INET_ADDRSTRLEN];
+    
+    /* 
+     * First read the request from the user and determine whether it is an 
+     * invalid request not. 
+    */
     data = read_request(fd);
     if (strstr(data, "\r\n\r\n") == NULL) {
         bad_request = generate_response(400, "Bad Request", NULL, 0);
@@ -231,8 +260,18 @@ handle_connection(int fd, struct sockaddr_in *v4client,
         return;
     }
 
-    request = parse_request(data);
+    /* Get time request was recieved for logging */
+    time(&rn);
+    gmt = gmtime(&rn);
+    strftime(request_recieved_time, sizeof(request_recieved_time),
+             "%Y-%m-%dT%H:%M:%SZ", gmt);
 
+    /* 
+     * Now parse the actual request to extract the data we need and determine 
+     * if request is bad. If so we cannot have a content-type or length in 
+     * the header. 
+    */
+    request = parse_request(data);
     if (request == NULL) {
         bad_request = generate_response(400, "Bad Request", NULL, 0);
         time(&rn);
@@ -251,27 +290,30 @@ handle_connection(int fd, struct sockaddr_in *v4client,
                   datebuffer, getprogname(), VERSION, bad_request->body_length);
         // Send header
         send(fd, response_header, header_length, 0);
-        if (data != NULL) {
-            free(data);
-        }
+        free(data);
         close(fd);
         return;
     }
-
+    
+    /* 
+     * If the request is good, sws will now process it and attempt to return 
+     * the contet requested.
+    */
     header.last_modified = NULL;
     header.content_type = NULL;
     HTTPResponse *response = resolve_request(request, &header);
 
-    // Send response back to client
+    /* Send response back to client */
     if (response != NULL) {
-        // Construct HTTP response string
+        /* Construct HTTP response string */
 
         /* Get current timestamp in GMT */
         time(&rn);
         gmt = gmtime(&rn);
         strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
                  gmt);
-
+        
+        /* Build main header. */
         header_length =
          snprintf(response_header, sizeof(response_header),
                   "HTTP/1.0 %d %s\r\n"
@@ -288,22 +330,37 @@ handle_connection(int fd, struct sockaddr_in *v4client,
                                               : header.content_type,
                   response->body_length);
 
-        // Send header
+        /* Send header */
         send(fd, response_header, header_length, 0);
 
-        // Send body if it exists AND if request type is GET
+        /* Log the request. */
+
+        /* Get client IP. */
+        if (v4client != NULL) {
+            ip((struct sockaddr *)v4client, clientv4addr);
+        } else {
+            ip((struct sockaddr *)v6client, clientv6addr);
+        }
+
+        log_request(v4client != NULL ? clientv4addr : clientv6addr,
+                    request_recieved_time, get_method(&request->method),
+                    request->uri, request->http_version, response->status_code,
+                    response->body_length);
+
+        /* Send body if it exists AND if request type is GET */
         if (response->body != NULL && response->body_length > 0 &&
             request->method == GET) {
             send(fd, response->body, response->body_length, 0);
         }
 
-        // Free response body if allocated
+        /* Free response body if allocated */
         if (response->body != NULL) {
             free(response->body);
         }
         free(response);
     }
-
+    
+    /* Free any other remaining malloc'd data. */
     if (header.last_modified) {
         free(header.last_modified);
     }
@@ -400,7 +457,6 @@ start_server()
         }
     } else {
         /* DAEMON */
-        /* Might need to change some of this if required */
         if (signal(SIGCHLD, reap) == SIG_ERR) {
             fprintf(stderr, "signal failed: %s\n", strerror(errno));
             return EXIT_FAILURE;
@@ -473,8 +529,10 @@ main(int argc, char *argv[])
         }
     }
 
-    /* If debug is not enabled, Daemonize sws, change directory to root "/",
-     * and close and redirect fd's to /dev/null */
+    /* 
+     * If debug is not enabled, Daemonize sws, change directory to root "/",
+     * and close and redirect fd's to /dev/null 
+    */
     if (!g_state.d && daemon(0, 0) == -1) {
         fprintf(stderr, "Error daemonizing sws: %s\n", strerror(errno));
         cleanup_logging();

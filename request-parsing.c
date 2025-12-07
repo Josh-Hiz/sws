@@ -253,3 +253,17 @@ parse_request(char *data)
 
     return request;
 }
+
+/* Converts MethodId enum to string and returns it. */
+char *
+get_method(MethodId *ID)
+{
+    switch (*ID) {
+    case GET:
+        return "GET";
+    case HEAD:
+        return "HEAD";
+    default:
+        return "UNKNOWN";
+    }
+}
