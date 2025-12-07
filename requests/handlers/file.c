@@ -6,11 +6,23 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+
+static int check_times(struct tm *tm1, struct tm *tm2) {
+    /* t1 is is_modified and t2 is gmt (resource last modified) */
+    /* If result is zero, then we are in the future and we just proceed */
+    time_t t1 = mktime(tm1);
+    time_t t2 = mktime(tm2);
+    
+    if(t1 > time(NULL)) return 0;
+    if(t2 <= t1) return 1;
+    return 0;
+}
 
 HTTPResponse *
 file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
 {
-    (void)request;
     FILE *file;
     char *buffer;
     struct stat st;
@@ -20,7 +32,9 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     char *datebuffer;
     magic_t mag;
     char *content_type;
-
+    int gmtlen;
+    struct tm ifmodified;
+    
     file = fopen(resolved_path, "rb");
 
     /* Should never happen, but just in case. */
@@ -34,6 +48,21 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
         return generate_response(404, "Not Found", NULL, 0);
     }
     
+    if(request->if_modified_since_date != NULL) {
+        gmt = gmtime(&st.st_mtime);
+        /* Check if time is in GMT */
+        gmtlen = strlen(request->if_modified_since_date);
+        if(gmtlen >= 3 && strncmp(request->if_modified_since_date + (gmtlen - 3), "GMT", 3) == 0) {
+            /* Convert to actual date */
+            if(strptime(request->if_modified_since_date, "%a, %d %b %Y %H:%M:%S GMT", &ifmodified) != NULL) {
+                if(check_times(&ifmodified, gmt)) {
+                    fclose(file);
+                    return generate_response(304, "Not Modified", NULL, 0);
+                }
+            }
+        } 
+    }
+
     /* File is empty. */
     if(st.st_size == 0){
         fclose(file);
