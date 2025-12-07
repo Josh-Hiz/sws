@@ -1,3 +1,5 @@
+#include "sws.h"
+
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -15,7 +17,6 @@
 #include "logging.h"
 #include "request-parsing.h"
 #include "requests/request-resolving.h"
-#include "sws.h"
 
 #define BACKLOG 10
 
@@ -186,6 +187,28 @@ read_request(int fd)
     return req_buffer;
 }
 
+static void
+ip(struct sockaddr *client, char *buffer)
+{
+    struct sockaddr_in *v4client;
+    struct sockaddr_in6 *v6client;
+
+    switch (client->sa_family) {
+    case AF_INET:
+        v4client = (struct sockaddr_in *)client;
+        inet_ntop(AF_INET, &(v4client->sin_addr), buffer, INET_ADDRSTRLEN);
+        break;
+    case AF_INET6:
+        v6client = (struct sockaddr_in6 *)client;
+        inet_ntop(AF_INET6, &(v6client->sin6_addr), buffer, INET6_ADDRSTRLEN);
+        break;
+    default:
+        /* Should never happen, previous checks will already verify IP address
+         * validity */
+        break;
+    }
+}
+
 void
 handle_connection(int fd, struct sockaddr_in *v4client,
                   struct sockaddr_in6 *v6client)
@@ -200,10 +223,13 @@ handle_connection(int fd, struct sockaddr_in *v4client,
     /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes
      * for safety */
     char datebuffer[50];
+    char request_recieved_time[40]; /* 20 bytes required + 20 for safety */
     HTTPResponse *bad_request;
     char response_header[256];
     int header_length;
     HTTPHeader header;
+    char clientv6addr[INET6_ADDRSTRLEN];
+    char clientv4addr[INET_ADDRSTRLEN];
 
     data = read_request(fd);
     if (strstr(data, "\r\n\r\n") == NULL) {
@@ -230,6 +256,12 @@ handle_connection(int fd, struct sockaddr_in *v4client,
         close(fd);
         return;
     }
+
+    /* Get time request was recieved for logging */
+    time(&rn);
+    gmt = gmtime(&rn);
+    strftime(request_recieved_time, sizeof(request_recieved_time),
+             "%Y-%m-%dT%H:%M:%SZ", gmt);
 
     request = parse_request(data);
 
@@ -290,6 +322,20 @@ handle_connection(int fd, struct sockaddr_in *v4client,
 
         // Send header
         send(fd, response_header, header_length, 0);
+
+        /* Log */
+
+        /* Get client IP */
+        if (v4client != NULL) {
+            ip((struct sockaddr *)v4client, clientv4addr);
+        } else {
+            ip((struct sockaddr *)v6client, clientv6addr);
+        }
+
+        log_request(v4client != NULL ? clientv4addr : clientv6addr,
+                    request_recieved_time, get_method(&request->method),
+                    request->uri, request->http_version, response->status_code,
+                    response->body_length);
 
         // Send body if it exists AND if request type is GET
         if (response->body != NULL && response->body_length > 0 &&

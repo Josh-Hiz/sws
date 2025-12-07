@@ -70,5 +70,6 @@ typedef struct HttpRequest {
  * an invalid http request error.
  */
 HttpRequest *parse_request(char *data);
+char *get_method(MethodId *ID);
 void free_request(HttpRequest *request);
 #endif /* !REQUEST_PARSING_H */

@@ -65,29 +65,15 @@ cleanup_logging()
 }
 
 /**
- * Logs a message to the log destination. The message is ignored if no log
- * destination is set.
- */
-void
-log_message(const char *message)
-{
-    /* We have no logging or no message, so we ignore it */
-    if (message == NULL || log_fp == NULL) {
-        return;
-    }
-
-    fprintf(log_fp, "%s\n", message);
-    fflush(log_fp);
-}
-
-/**
  * Log an HTTP request w/ the modified apache common format: `%a %t "%r" %>s %b`
  */
 void
-log_request(const char *client_ip, const char *timestamp,
-            const char *request_line, int status_code, int response_size)
+log_request(const char *client_ip, const char *timestamp, const char *method,
+            const char *uri, const char *http_version, int status_code,
+            int response_size)
 {
-    if (client_ip == NULL || timestamp == NULL || request_line == NULL) {
+    if (client_ip == NULL || timestamp == NULL || method == NULL ||
+        uri == NULL || http_version == NULL) {
         return;
     }
 
@@ -96,7 +82,7 @@ log_request(const char *client_ip, const char *timestamp,
         return;
     }
 
-    fprintf(log_fp, "%s %s \"%s\" %d %d\n", client_ip, timestamp, request_line,
-            status_code, response_size);
+    fprintf(log_fp, "%s %s \"%s %s %s\" %d %d\n", client_ip, timestamp, method,
+            uri, http_version, status_code, response_size);
     fflush(log_fp);
 }
