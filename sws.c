@@ -1,5 +1,3 @@
-#include "sws.h"
-
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -17,6 +15,7 @@
 #include "logging.h"
 #include "request-parsing.h"
 #include "requests/request-resolving.h"
+#include "sws.h"
 
 #define BACKLOG 10
 
@@ -24,13 +23,15 @@
  * parsing, it's also a standard for most filesystem I/O */
 #define READSIZE 4096
 
+/* sws version */
+#define VERSION "1.0"
 
 /*
  * Creates the server socket for clients to connect to, its settings depend on
  * the CLI arguments given to sws-state.
  */
 int
-create_socket(State *state, int *isv6)
+create_socket(int *isv6)
 {
     int domain;
     int sock;
@@ -46,10 +47,10 @@ create_socket(State *state, int *isv6)
 
     ip_address_set = 6;
 
-    if (state->i != NULL) {
-        if (inet_pton(AF_INET, state->i, &v4addr) == 1) {
+    if (g_state.i != NULL) {
+        if (inet_pton(AF_INET, g_state.i, &v4addr) == 1) {
             ip_address_set = 4;
-        } else if (inet_pton(AF_INET6, state->i, &v6addr) == 1) {
+        } else if (inet_pton(AF_INET6, g_state.i, &v6addr) == 1) {
             ip_address_set = 6;
         }
     }
@@ -68,8 +69,8 @@ create_socket(State *state, int *isv6)
 
         v4sin->sin_family = AF_INET;
         v4sin->sin_addr.s_addr =
-                (state->i != NULL) ? inet_addr(state->i) : INADDR_ANY;
-        v4sin->sin_port = htons(state->p);
+         (g_state.i != NULL) ? inet_addr(g_state.i) : INADDR_ANY;
+        v4sin->sin_port = htons(g_state.p);
 
         s = v4sin;
         s_size = sizeof(*v4sin);
@@ -79,8 +80,8 @@ create_socket(State *state, int *isv6)
 
         v6sin->sin6_family = AF_INET6;
 
-        if (state->i != NULL) {
-            if (inet_pton(AF_INET6, state->i, &v6addr) <= 0) {
+        if (g_state.i != NULL) {
+            if (inet_pton(AF_INET6, g_state.i, &v6addr) <= 0) {
                 fprintf(stderr, "inet_pton failed: %s\n", strerror(errno));
                 return -1;
             }
@@ -89,11 +90,11 @@ create_socket(State *state, int *isv6)
             v6sin->sin6_addr = in6addr_any;
         }
 
-        v6sin->sin6_port = htons(state->p);
+        v6sin->sin6_port = htons(g_state.p);
         s = v6sin;
         s_size = sizeof(*v6sin);
 
-        if (state->i == NULL) {
+        if (g_state.i == NULL) {
             v6only = 0;
             *isv6 = 0;
             if (setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, (void *)&v6only,
@@ -125,11 +126,10 @@ reap()
      * reap in a loop. See
      * https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
      */
-    while (waitpid(-1, NULL, WNOHANG) > 0);
+    while (waitpid(-1, NULL, WNOHANG) > 0)
+        ;
 }
 
-// TODO: read the whole request and pass the created data
-//  to parse_request
 char *
 read_request(int fd)
 {
@@ -187,58 +187,113 @@ read_request(int fd)
 }
 
 void
-handle_connection_v6(int fd, struct sockaddr_in6 client)
+handle_connection(int fd, struct sockaddr_in *v4client,
+                  struct sockaddr_in6 *v6client)
 {
-    /* Use this for ipv6 or ANY */
-    (void)client;
-
+    (void)v4client;
+    (void)v6client;
     HttpRequest *request;
-    char *data = read_request(fd);
-    request = parse_request(data);
+    char *data;
+    time_t rn;
+    struct tm *gmt;
+    /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
+    /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes
+     * for safety */
+    char datebuffer[50];
+    HTTPResponse *bad_request;
+    char response_header[256];
+    int header_length;
+    HTTPHeader header;
 
-    // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
+    data = read_request(fd);
+    if (strstr(data, "\r\n\r\n") == NULL) {
+        bad_request = generate_response(400, "Bad Request", NULL, 0);
+        time(&rn);
+        gmt = gmtime(&rn);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
 
-    if (request == NULL) {
-        // TODO : THROW BAD REQUEST (400)
-        fprintf(stderr, "ill-formated request\n");
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  bad_request->status_code, bad_request->reason_text,
+                  datebuffer, getprogname(), VERSION, bad_request->body_length);
+        // Send header
+        send(fd, response_header, header_length, 0);
+        if (data != NULL) {
+            free(data);
+        }
+        close(fd);
+        return;
     }
 
-    free_request(request);
-    free(data);
-
-    return;
-}
-
-void
-handle_connection_v4(int fd, struct sockaddr_in client)
-{
-    (void)client;
-
-    HttpRequest *request;
-    char *data = read_request(fd);
     request = parse_request(data);
 
-    HTTPResponse *response = resolve_request(request);
+    if (request == NULL) {
+        bad_request = generate_response(400, "Bad Request", NULL, 0);
+        time(&rn);
+        gmt = gmtime(&rn);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
+
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  bad_request->status_code, bad_request->reason_text,
+                  datebuffer, getprogname(), VERSION, bad_request->body_length);
+        // Send header
+        send(fd, response_header, header_length, 0);
+        if (data != NULL) {
+            free(data);
+        }
+        close(fd);
+        return;
+    }
+
+    header.last_modified = NULL;
+    header.content_type = NULL;
+    HTTPResponse *response = resolve_request(request, &header);
 
     // Send response back to client
     if (response != NULL) {
         // Construct HTTP response string
-        char response_header[256];
 
-        //TODO: actually do this to specs, need Server, Date, Content-Type, etc
-        int header_length = snprintf(response_header, sizeof(response_header),
-                                     "HTTP/1.0 %d %s\r\n"
-                                     "Content-Length: %d\r\n"
-                                     "\r\n",
-                                     response->status_code,
-                                     response->reason_text,
-                                     response->body_length);
+        /* Get current timestamp in GMT */
+        time(&rn);
+        gmt = gmtime(&rn);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
+
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Last-Modified: %s\r\n"
+                  "Content-Type: %s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  response->status_code, response->reason_text, datebuffer,
+                  getprogname(), VERSION,
+                  header.last_modified == NULL ? "" : header.last_modified,
+                  header.content_type == NULL ? "application/octet-stream"
+                                              : header.content_type,
+                  response->body_length);
 
         // Send header
         send(fd, response_header, header_length, 0);
 
-        // Send body if it exists
-        if (response->body != NULL && response->body_length > 0) {
+        // Send body if it exists AND if request type is GET
+        if (response->body != NULL && response->body_length > 0 &&
+            request->method == GET) {
             send(fd, response->body, response->body_length, 0);
         }
 
@@ -249,16 +304,15 @@ handle_connection_v4(int fd, struct sockaddr_in client)
         free(response);
     }
 
-    // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
-
-    if (request == NULL) {
-        // TODO : THROW BAD REQUEST (400)
-        fprintf(stderr, "ill-formated request\n");
+    if (header.last_modified) {
+        free(header.last_modified);
     }
-
+    if (header.content_type) {
+        free(header.content_type);
+    }
     free_request(request);
     free(data);
-
+    close(fd);
     return;
 }
 
@@ -281,6 +335,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
         memset(&v4client, 0, sizeof(v4client));
     }
 
+
     length = anyOrV6 ? sizeof(v6client) : sizeof(v4client);
 
     if (anyOrV6) {
@@ -290,12 +345,11 @@ handle_socket(int sock, int anyOrV6, bool debug)
         }
     } else {
         if ((fd = accept(sock, (struct sockaddr *)&v4client, &length)) < 0) {
-            fprintf(stderr, "accept failed (V6 Client): %s\n", strerror(errno));
+            fprintf(stderr, "accept failed (V4 Client): %s\n", strerror(errno));
             return;
         }
     }
 
-    /* TODO: How do you want to handle errors here */
     if (!debug) {
         if ((pid = fork()) < 0) {
             fprintf(stderr, "fork has failed: %s\n", strerror(errno));
@@ -303,18 +357,19 @@ handle_socket(int sock, int anyOrV6, bool debug)
             /* Child will begin reading and parsing and what not in
              * handleConnection */
             if (anyOrV6) {
-                handle_connection_v6(fd, v6client);
+                handle_connection(fd, NULL, &v6client);
             } else {
-                handle_connection_v4(fd, v4client);
+                handle_connection(fd, &v4client, NULL);
             }
             exit(EXIT_SUCCESS);
         }
+        close(fd);
     } else {
         /* call handleConnection but no forking */
         if (anyOrV6) {
-            handle_connection_v6(fd, v6client);
+            handle_connection(fd, NULL, &v6client);
         } else {
-            handle_connection_v4(fd, v4client);
+            handle_connection(fd, &v4client, NULL);
         }
     }
 }
@@ -323,7 +378,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
  * Initialize the server and begin accepting connections.
  */
 int
-start_server(State *state)
+start_server()
 {
     int anyOrV6;
     int isv6;
@@ -332,16 +387,16 @@ start_server(State *state)
     fd_set ready;
     struct timeval to;
 
-    if ((sock = create_socket(state, &isv6)) == -1) {
+    if ((sock = create_socket(&isv6)) == -1) {
         return EXIT_FAILURE;
     }
 
     anyOrV6 = (isv6 == 0 || isv6 == 6) ? true : false;
 
     /* DEBUG */
-    if (state->d) {
+    if (g_state.d) {
         while (true) {
-            handle_socket(sock, anyOrV6, state->d);
+            handle_socket(sock, anyOrV6, g_state.d);
         }
     } else {
         /* DAEMON */
@@ -362,7 +417,7 @@ start_server(State *state)
                 continue;
             }
             if (FD_ISSET(sock, &ready)) {
-                handle_socket(sock, anyOrV6, state->d);
+                handle_socket(sock, anyOrV6, g_state.d);
             } else {
                 printf("Idly sitting waiting for connections");
             }
@@ -380,13 +435,11 @@ int
 main(int argc, char *argv[])
 {
     int status;
-    State state;
-
     setprogname(argv[0]);
 
     init_state();
 
-    if (!parse_cli_options(argc, argv)) {
+    if (parse_cli_options(argc, argv)) {
         cleanup_state();
         return EXIT_FAILURE;
     }
@@ -397,17 +450,16 @@ main(int argc, char *argv[])
         return EXIT_SUCCESS;
     }
 
-    if (!validate_state()) {
-        cleanup_state();
-        return EXIT_FAILURE;
-    }
-
     /* Resolve absolute paths if not in debug mode */
-    if (!resolve_absolute_paths()) {
+    if (resolve_absolute_paths()) {
         cleanup_state();
         return EXIT_FAILURE;
     }
 
+    if (validate_state()) {
+        cleanup_state();
+        return EXIT_FAILURE;
+    }
 
     /* Initialize logging to file or stdout as needed. */
     if (g_state.d) {
@@ -430,7 +482,7 @@ main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    status = start_server(&state);
+    status = start_server();
 
     cleanup_logging();
     cleanup_state();

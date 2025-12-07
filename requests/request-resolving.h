@@ -3,14 +3,22 @@
 
 #include "../request-parsing.h"
 
-typedef struct HTTPResponse
-{
+typedef struct HTTPResponse {
     int status_code;
     char *reason_text;
     char *body;
     int body_length;
+    char *last_modified_time;
 } HTTPResponse;
 
-HTTPResponse *resolve_request(HttpRequest *request);
+typedef struct HTTPHeader {
+    char *content_type;
+    char *last_modified;
+} HTTPHeader;
 
-#endif //REQUEST_RESOLVING_H
+HTTPResponse *resolve_request(HttpRequest *request, HTTPHeader *header);
+
+HTTPResponse *generate_response(int status_code, char *reason_text, char *body,
+                                int body_length);
+
+#endif // REQUEST_RESOLVING_H

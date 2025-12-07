@@ -1,7 +1,7 @@
 #ifndef REQUEST_PARSING_H
 #define REQUEST_PARSING_H
 
-/* 
+/*
  * enum used for httpRequest field Identification
  *
  * fieldtag value :
@@ -12,12 +12,11 @@
  *
  */
 typedef enum FieldtagId {
-	METHOD = 0,
-	URI = 1,
-	HTTP_VER = 2,
-	IF_M_DATE = 3,
+    METHOD = 0,
+    URI = 1,
+    HTTP_VER = 2,
+    IF_M_DATE = 3,
 } FieldtagId;
-
 
 /* Enum for the method identification */
 typedef enum MethodId {

@@ -51,9 +51,8 @@ Notes:
   point 3 and next steps before checkpoint due.
 ===============================================================================
 
-
 ===============================================================================
-Second meeting (Tasks : Nov 21)
+Third meeting (Tasks : Nov 21)
 
 Participants: Marcos, Guillaume
 
@@ -68,6 +67,31 @@ Notes:
 - Next meeting to be sometime next week to discuss next steps, current stage of
   code base, and what Josh and Marcos will do next
 
+===============================================================================
+
+===============================================================================
+Fourth meeting (Tasks : Dec 1)
+
+Participants: Marcos, Joshua
+
+Notes: 
+
+- Marcos and Joshua went over Marcos's branch that included a refactor as well
+  as template code for generating responses, we also have handlers for CGI, 
+  files, and directories to be implemented.
+- Josh will do file and directory handlers
+- Marcos will do CGI's
+- Plan to finish project by Saturday, test on Sunday/Monday
+===============================================================================
+
+===============================================================================
+Fifth meeting (Tasks : Dec 6)
+
+Participants: Marcos, Joshua, Guillaume
+
+Notes: 
+
+-
 ===============================================================================
 
 ## Code Commentary

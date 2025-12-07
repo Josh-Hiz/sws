@@ -1,26 +1,21 @@
 #include "request-resolving.h"
-#include "../request-parsing.h"
-#include <string.h>
-#include <stdlib.h>
+
 #include <sys/stat.h>
 #include <sys/syslimits.h>
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
+#include "../config-state.h"
+#include "../request-parsing.h"
 #include "handlers/cgi.h"
 #include "handlers/directory.h"
 #include "handlers/file.h"
 
-#include "../config-state.h"
-
-
 HTTPResponse *
-generate_response(
-        int status_code,
-        char *reason_text,
-        char *body,
-        int body_length
-        )
+generate_response(int status_code, char *reason_text, char *body,
+                  int body_length)
 {
     HTTPResponse *resp = (HTTPResponse *)malloc(sizeof(HTTPResponse));
     if (!resp) {
@@ -32,7 +27,6 @@ generate_response(
     resp->body_length = body_length;
     return resp;
 }
-
 
 /**
  * Check if the path is a directory by looking at the filesystem.
@@ -53,7 +47,6 @@ is_directory_request(const char *path)
 
     return S_ISDIR(st.st_mode) ? 1 : 0;
 }
-
 
 /**
  * Checks if the resolved path is a regular file.
@@ -184,13 +177,12 @@ resolve_path(const char *uri, int *is_cgi)
     return normalized;
 }
 
-
 /**
  * Validates and resolves the http request by routing it to the cgi handler,
  * directory listing handler, or simple file handler.
  */
 HTTPResponse *
-resolve_request(HttpRequest *request)
+resolve_request(HttpRequest *request, HTTPHeader *header)
 {
     if (!request) {
         return generate_response(400, "Bad Request", NULL, 0);
@@ -198,8 +190,7 @@ resolve_request(HttpRequest *request)
 
     // validate method
     if (request->method != GET && request->method != HEAD) {
-        return generate_response(
-                405, "Method Not Allowed", NULL, 0);
+        return generate_response(405, "Method Not Allowed", NULL, 0);
     }
 
     // check we have a URI
@@ -222,9 +213,9 @@ resolve_request(HttpRequest *request)
         int file_check = is_file_request(resolved_path);
 
         if (dir_check == 1) {
-            response = directory_handler(request);
+            response = directory_handler(request, resolved_path, header);
         } else if (file_check == 1) {
-            response = file_handler(request);
+            response = file_handler(request, resolved_path, header);
         } else if (dir_check == -1 || file_check == -1) {
             // path doesn't exist or can't be accessed
             response = generate_response(404, "Not Found", NULL, 0);
@@ -233,6 +224,8 @@ resolve_request(HttpRequest *request)
             response = generate_response(403, "Forbidden", NULL, 0);
         }
     }
+
+    free(resolved_path);
 
     // Handle null response from handlers, shouldn't happen... but just in case
     if (!response) {
