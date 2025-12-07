@@ -31,7 +31,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     struct tm *gmt;
     char *datebuffer;
     magic_t mag;
-    char *content_type;
+    const char *content_type;
     int gmtlen;
     struct tm ifmodified;
     
@@ -112,7 +112,10 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
     /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes for safety */
     datebuffer = (char *)malloc(50);
-
+    if(datebuffer == NULL) {
+        free(buffer);
+        return generate_response(500, "Internal Server Error", NULL, 0);
+    }
     gmt = gmtime(&st.st_mtime);            
     strftime(datebuffer, 50, "%a, %d %b %Y %H:%M:%S GMT", gmt);
     header->last_modified = datebuffer;
@@ -122,7 +125,6 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
 
     if(mag == NULL) {
         free(buffer);
-        free(datebuffer);
         /* 
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream 
@@ -133,7 +135,6 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
 
     if(magic_load(mag, NULL) != 0) {
         free(buffer);
-        free(datebuffer);
         magic_close(mag);
         /* 
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
@@ -142,10 +143,11 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
         header->content_type = "application/octet-stream";
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
+    
+    content_type = magic_file(mag, resolved_path);
 
-    if((content_type = (char *)magic_file(mag, resolved_path)) == NULL) {
+    if(content_type == NULL) {
         free(buffer);
-        free(datebuffer);
         magic_close(mag);
         /* 
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
@@ -155,7 +157,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
-    header->content_type = content_type;
+    header->content_type = strdup(content_type);
     magic_close(mag);
 
     return generate_response(200, "OK", buffer, total_read); 
