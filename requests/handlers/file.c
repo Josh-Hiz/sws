@@ -129,7 +129,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream 
         */
-        header->content_type = "application/octet-stream";
+        header->content_type = strdup("application/octet-stream");
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
@@ -140,7 +140,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream 
         */
-        header->content_type = "application/octet-stream";
+        header->content_type = strdup("application/octet-stream");
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
     
@@ -153,7 +153,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream 
         */
-        header->content_type = "application/octet-stream";
+        header->content_type = strdup("application/octet-stream");
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
