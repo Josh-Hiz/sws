@@ -255,7 +255,7 @@ handle_connection_v6(int fd, struct sockaddr_in6 client)
 
     free_request(request);
     free(data);
-
+    close(fd);
     return;
 }
 
@@ -326,7 +326,7 @@ handle_connection_v4(int fd, struct sockaddr_in client)
 
     free_request(request);
     free(data);
-
+    close(fd);
     return;
 }
 
