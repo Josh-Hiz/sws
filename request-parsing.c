@@ -25,7 +25,6 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
      * otherwise leave with error.
      */
     if (fieldtag < 3) {
-        char *field = strdup(str);
         MethodId methodid = UNKNOWN;
         switch (fieldtag) {
         case METHOD:
@@ -37,14 +36,45 @@ set_request_field(HttpRequest *request, char *str, int fieldtag)
             request->method = methodid;
             break;
         case URI:
-            request->uri = field;
-            break;
         case HTTP_VER:
-            request->http_version = field;
-            break;
-        case IF_M_DATE:
-            request->if_modified_since_date = field;
-            break;
+        case IF_M_DATE: {
+            size_t len = 0;
+            char *p = str;
+            while (*p != '\0') {
+                len++;
+                p++;
+            }
+
+            /*
+             * Allocate memory + 1 mempage size of bytes (4096) to be
+             * sure malloc internals do to try to optimize memory by
+             * re-uzing previous pointers that may hold informations.
+             *
+             * Many standards use 4096 bytes as a mem page size
+             * Note : every other way around this reusage bug has been
+             * tested and every each of them failed.
+             */
+            char *copy = (char *)malloc(len + 4096);
+            if (copy == NULL) {
+                /* Memory allocation failed */
+                break;
+            }
+
+            for (size_t i = 0; i < len; i++) {
+                copy[i] = str[i];
+            }
+
+            /* Null terminate */
+            copy[len] = '\0';
+            /* Assign to correct field */
+            if (fieldtag == URI) {
+                request->uri = copy;
+            } else if (fieldtag == HTTP_VER) {
+                request->http_version = copy;
+            } else if (fieldtag == IF_M_DATE) {
+                request->if_modified_since_date = copy;
+            }
+        } break;
         default:
             /* Not reached */
             break;

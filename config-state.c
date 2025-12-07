@@ -1,6 +1,7 @@
 #include "config-state.h"
 
 #include <sys/stat.h>
+
 #include <arpa/inet.h>
 #include <errno.h>
 #include <limits.h>
@@ -61,7 +62,6 @@ check_ip_address(const char *address)
     }
 }
 
-
 /*
  * Checks that a given file path exists and is a directory.
  */
@@ -121,14 +121,16 @@ parse_cli_options(int argc, char *argv[])
             g_state.l = optarg;
             break;
         case 'p':
-            /* By getopt() an argument will be given to port_number otherwise failure */
+            /* By getopt() an argument will be given to port_number otherwise
+             * failure */
 
             /* Parse to valid unsigned short. */
             port_number = strtol(optarg, &ep, 10);
 
             /* https://man7.org/linux/man-pages/man3/strtol.3.html */
 
-            /* "If nptr is not '\0' but endptr is '\0' on return, the string is valid" */
+            /* "If nptr is not '\0' but endptr is '\0' on return, the string is
+             * valid" */
             if (*ep != '\0') {
                 fprintf(stderr, "Parsing port number failed\n");
                 return EXIT_FAILURE;
@@ -138,8 +140,8 @@ parse_cli_options(int argc, char *argv[])
              * "If underflow occurs, strtol returns LONG_MIN, if overflow occurs
              * strtol returns LONG_MAX, in both cases errno is set to ERANGE"
              */
-            if (errno == ERANGE && (
-                    port_number == LONG_MAX || port_number == LONG_MIN)) {
+            if (errno == ERANGE &&
+                (port_number == LONG_MAX || port_number == LONG_MIN)) {
                 fprintf(stderr, "Invalid port number provided: %s\n",
                         strerror(errno));
                 return EXIT_FAILURE;
@@ -147,8 +149,7 @@ parse_cli_options(int argc, char *argv[])
 
             /* Port numbers range from 0 to 65535, same as unsigned short */
             if (port_number < 0 || port_number > 65535) {
-                fprintf(
-                        stderr,
+                fprintf(stderr,
                         "Invalid port number range, must be between 0-65535\n");
                 return EXIT_FAILURE;
             }
@@ -157,12 +158,12 @@ parse_cli_options(int argc, char *argv[])
             break;
         default:
             printf("Usage: sws [-dh] [-c dir] [-i address] [-l file] [-p port] "
-                    "dir\n");
+                   "dir\n");
             return EXIT_FAILURE;
         }
     }
-    
-    if(optind == argc - 1) {
+
+    if (optind == argc - 1) {
         g_state.dir = argv[optind];
     } else {
         print_usage();
@@ -223,8 +224,7 @@ resolve_absolute_paths(void)
     if (g_state.c != NULL) {
         abs_path = realpath(g_state.c, NULL);
         if (abs_path == NULL) {
-            fprintf(stderr,
-                    "Error finding absolute path for cgi '%s': %s\n",
+            fprintf(stderr, "Error finding absolute path for cgi '%s': %s\n",
                     g_state.c, strerror(errno));
             return EXIT_FAILURE;
         }
@@ -236,8 +236,7 @@ resolve_absolute_paths(void)
     if (g_state.l != NULL) {
         abs_path = realpath(g_state.l, NULL);
         if (abs_path == NULL) {
-            fprintf(stderr,
-                    "Error finding absolute path for log '%s': %s\n",
+            fprintf(stderr, "Error finding absolute path for log '%s': %s\n",
                     g_state.l, strerror(errno));
             return EXIT_FAILURE;
         }

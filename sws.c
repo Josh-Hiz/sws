@@ -70,7 +70,7 @@ create_socket(int *isv6)
 
         v4sin->sin_family = AF_INET;
         v4sin->sin_addr.s_addr =
-                (g_state.i != NULL) ? inet_addr(g_state.i) : INADDR_ANY;
+         (g_state.i != NULL) ? inet_addr(g_state.i) : INADDR_ANY;
         v4sin->sin_port = htons(g_state.p);
 
         s = v4sin;
@@ -127,7 +127,8 @@ reap()
      * reap in a loop. See
      * https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
      */
-    while (waitpid(-1, NULL, WNOHANG) > 0);
+    while (waitpid(-1, NULL, WNOHANG) > 0)
+        ;
 }
 
 char *
@@ -179,7 +180,7 @@ read_request(int fd)
             free(req_buffer);
             return NULL;
         }
-        free(req_buffer); 
+        free(req_buffer);
         req_buffer = err_chck;
         req_buffer = strcat(req_buffer, buf);
     }
@@ -187,7 +188,8 @@ read_request(int fd)
 }
 
 void
-handle_connection(int fd, struct sockaddr_in *v4client, struct sockaddr_in6 *v6client)
+handle_connection(int fd, struct sockaddr_in *v4client,
+                  struct sockaddr_in6 *v6client)
 {
     (void)v4client;
     (void)v6client;
@@ -196,7 +198,8 @@ handle_connection(int fd, struct sockaddr_in *v4client, struct sockaddr_in6 *v6c
     time_t rn;
     struct tm *gmt;
     /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
-    /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes for safety */
+    /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes
+     * for safety */
     char datebuffer[50];
     HTTPResponse *bad_request;
     char response_header[256];
@@ -208,53 +211,56 @@ handle_connection(int fd, struct sockaddr_in *v4client, struct sockaddr_in6 *v6c
         bad_request = generate_response(400, "Bad Request", NULL, 0);
         time(&rn);
         gmt = gmtime(&rn);
-        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT", gmt);
-        
-        header_length = snprintf(response_header, sizeof(response_header),
-                                     "HTTP/1.0 %d %s\r\n"
-                                     "Date: %s\r\n"
-                                     "Server: %s/%s\r\n"
-                                     "Content-Length: %d\r\n"
-                                     "\r\n",
-                                     bad_request->status_code,
-                                     bad_request->reason_text,
-                                     datebuffer,
-                                     getprogname(),
-                                     VERSION,
-                                     bad_request->body_length);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
+
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  bad_request->status_code, bad_request->reason_text,
+                  datebuffer, getprogname(), VERSION, bad_request->body_length);
         // Send header
         send(fd, response_header, header_length, 0);
-        if(data != NULL) free(data);
+        if (data != NULL) {
+            free(data);
+        }
+        close(fd);
         return;
     }
 
     request = parse_request(data);
-    
+
     if (request == NULL) {
         bad_request = generate_response(400, "Bad Request", NULL, 0);
         time(&rn);
         gmt = gmtime(&rn);
-        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT", gmt);
-        
-        header_length = snprintf(response_header, sizeof(response_header),
-                                     "HTTP/1.0 %d %s\r\n"
-                                     "Date: %s\r\n"
-                                     "Server: %s/%s\r\n"
-                                     "Content-Length: %d\r\n"
-                                     "\r\n",
-                                     bad_request->status_code,
-                                     bad_request->reason_text,
-                                     datebuffer,
-                                     getprogname(),
-                                     VERSION,
-                                     bad_request->body_length);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
+
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  bad_request->status_code, bad_request->reason_text,
+                  datebuffer, getprogname(), VERSION, bad_request->body_length);
         // Send header
         send(fd, response_header, header_length, 0);
-        if(data != NULL) free(data);
-        
+        if (data != NULL) {
+            free(data);
+        }
+        close(fd);
         return;
     }
 
+    header.last_modified = NULL;
+    header.content_type = NULL;
     HTTPResponse *response = resolve_request(request, &header);
 
     // Send response back to client
@@ -264,30 +270,31 @@ handle_connection(int fd, struct sockaddr_in *v4client, struct sockaddr_in6 *v6c
         /* Get current timestamp in GMT */
         time(&rn);
         gmt = gmtime(&rn);
-        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
 
-        header_length = snprintf(response_header, sizeof(response_header),
-                                     "HTTP/1.0 %d %s\r\n"
-                                     "Date: %s\r\n"
-                                     "Server: %s/%s\r\n"
-                                     "Last-Modified: %s\r\n"
-                                     "Content-Type: %s\r\n"
-                                     "Content-Length: %d\r\n"
-                                     "\r\n",
-                                     response->status_code,
-                                     response->reason_text,
-                                     datebuffer,
-                                     getprogname(),
-                                     VERSION,
-                                     header.last_modified,
-                                     header.content_type,
-                                     response->body_length);
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Last-Modified: %s\r\n"
+                  "Content-Type: %s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  response->status_code, response->reason_text, datebuffer,
+                  getprogname(), VERSION,
+                  header.last_modified == NULL ? "" : header.last_modified,
+                  header.content_type == NULL ? "application/octet-stream"
+                                              : header.content_type,
+                  response->body_length);
 
         // Send header
         send(fd, response_header, header_length, 0);
 
         // Send body if it exists AND if request type is GET
-        if (response->body != NULL && response->body_length > 0 && request->method == GET) {
+        if (response->body != NULL && response->body_length > 0 &&
+            request->method == GET) {
             send(fd, response->body, response->body_length, 0);
         }
 
@@ -297,9 +304,13 @@ handle_connection(int fd, struct sockaddr_in *v4client, struct sockaddr_in6 *v6c
         }
         free(response);
     }
-    
-    free(header.last_modified);
-    free(header.content_type);
+
+    if (header.last_modified) {
+        free(header.last_modified);
+    }
+    if (header.content_type) {
+        free(header.content_type);
+    }
     free_request(request);
     free(data);
     close(fd);

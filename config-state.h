@@ -4,15 +4,14 @@
 
 #include <stdbool.h>
 
-typedef struct State
-{
-    const char *dir; /* Hold the directory to serve content */
-    const char *c; /* Hold the CGI directory. */
-    const char *i; /* Hold the IPV4 or IPV6 address to bind to. */
-    const char *l; /* Hold the path to the logging file. */
+typedef struct State {
+    const char *dir;  /* Hold the directory to serve content */
+    const char *c;    /* Hold the CGI directory. */
+    const char *i;    /* Hold the IPV4 or IPV6 address to bind to. */
+    const char *l;    /* Hold the path to the logging file. */
     unsigned short p; /* Port numbers only range from 0 to 65535. */
-    bool d; /* Bool flag to hold debug mode. */
-    bool h; /* Bool flag for help mode. */
+    bool d;           /* Bool flag to hold debug mode. */
+    bool h;           /* Bool flag for help mode. */
 } State;
 
 /* Global state instance */
@@ -43,4 +42,4 @@ void print_usage(void);
 
 void cleanup_state(void);
 
-#endif //SWS_CONFIG_STATE_H
+#endif // SWS_CONFIG_STATE_H
