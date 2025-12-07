@@ -1,5 +1,3 @@
-#include "sws.h"
-
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -17,6 +15,7 @@
 #include "logging.h"
 #include "request-parsing.h"
 #include "requests/request-resolving.h"
+#include "sws.h"
 
 #define BACKLOG 10
 
@@ -364,6 +363,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
             }
             exit(EXIT_SUCCESS);
         }
+        close(fd);
     } else {
         /* call handleConnection but no forking */
         if (anyOrV6) {
