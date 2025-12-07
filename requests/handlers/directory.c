@@ -1,36 +1,80 @@
 #include "directory.h"
 #include "../request-resolving.h"
-
+#include "file.h"
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <dirent.h>
 #include <string.h>
+#include <fts.h>
+#include <errno.h>
+
+static int alphabetical_comparator(const FTSENT **a, const FTSENT **b){
+    return strcmp((*a)->fts_name, (*b)->fts_name);
+}
 
 HTTPResponse *
 directory_handler(HttpRequest *request, char *resolved_path)
 {
+    FTS *fts;
+    FTSENT *ftchildren;
+    FTSENT *ftentry;
+    char *path[2];
+
     int add_slash;
     char *index; /* HTML for dir index. */
-    struct dirent *entry;
-    DIR *directory;
     size_t directory_capacity;
     size_t html_size;
     ssize_t required;
     size_t temp_cap;
     char *new_html;
+    HTTPResponse *file_handler_response;
 
-    html_size = 0;
-    directory_capacity = 4096; /* Start with 4kb to hold directory entry strings */
-    
-    directory = opendir(resolved_path);
-    if(directory == NULL) {
+    path[0] = resolved_path;
+    path[1] = NULL;
+   
+    fts = fts_open(path, FTS_PHYSICAL | FTS_NOCHDIR, alphabetical_comparator);
+
+    if(fts == NULL) {
         return generate_response(404, "Not Found", NULL, 0);
     }
 
+    ftentry = fts_read(fts);
+    if(ftentry == NULL || ftentry->fts_info != FTS_D) {
+        fts_close(fts);
+        return generate_response(404, "Not Found", NULL, 0);
+    }
+    
+    errno = 0;
+    ftchildren = fts_children(fts, 0);
+    if(ftchildren == NULL) {
+        if(errno != 0) {
+            fts_close(fts);
+            return generate_response(500, "Internal Server Error", NULL, 0);
+        }
+    }
+    
+    ftentry = ftchildren;
+    while(ftentry != NULL) {
+        if(ftentry->fts_name[0] == '.'){
+            ftentry = ftentry->fts_link;
+            continue;
+        }
+        
+        if(strcmp(ftentry->fts_name, "index.html") == 0) {
+            if(ftentry->fts_info == FTS_F) {
+                file_handler_response = file_handler(request, ftentry->fts_path);
+                fts_close(fts);
+                return file_handler_response;
+            }
+        }
+        ftentry = ftentry->fts_link;
+    }
+
+    directory_capacity = 4096; /* Start with 4kb to hold directory entry strings */
+    
     if((index = (char *)malloc(directory_capacity)) == NULL) {
-        closedir(directory);
+        fts_close(fts);
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
     
@@ -54,9 +98,11 @@ directory_handler(HttpRequest *request, char *resolved_path)
     
     if(required < 0) {
         free(index);
-        closedir(directory);
+        fts_close(fts);
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
+
+    html_size = 0;
 
     /* 
      * The size of the actual html string + what we need to add next + null
@@ -68,7 +114,7 @@ directory_handler(HttpRequest *request, char *resolved_path)
         new_html = (char *)realloc(index, temp_cap);
         if(new_html == NULL) {
             free(index);
-            closedir(directory);
+            fts_close(fts);
             return generate_response(500, "Internal Server Error", NULL, 0);
         }
         index = new_html;
@@ -93,21 +139,24 @@ directory_handler(HttpRequest *request, char *resolved_path)
     
     if(required < 0) {
         free(index);
-        closedir(directory);
+        fts_close(fts);
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
     html_size += required;
     
-    while((entry = readdir(directory)) != NULL) {
-        if(strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..")){
+    ftentry = ftchildren;
+    while(ftentry != NULL) {
+        if(ftentry->fts_name[0] == '.'){
+            ftentry = ftentry->fts_link;
             continue;
         }
-        add_slash = entry->d_type == DT_DIR;
-        required = snprintf(NULL, 0, "<li>%s%s</li>\n", entry->d_name, add_slash ? "/" : "");
+
+        add_slash = ftentry->fts_info == FTS_D;
+        required = snprintf(NULL, 0, "<li>%s%s</li>\n", ftentry->fts_name, add_slash ? "/" : "");
         if(required < 0) {
             free(index);
-            closedir(directory);
+            fts_close(fts);
             return generate_response(500, "Internal Server Error", NULL, 0);
         }
     
@@ -117,26 +166,28 @@ directory_handler(HttpRequest *request, char *resolved_path)
             new_html = (char *)realloc(index, temp_cap);
             if(new_html == NULL) {
                 free(index);
-                closedir(directory);
+                fts_close(fts);
                 return generate_response(500, "Internal Server Error", NULL, 0);
             }
             index = new_html;
             directory_capacity = temp_cap;
         }
-        required = snprintf(index + html_size, directory_capacity - html_size, "<li>%s%s</li>\n", entry->d_name, add_slash ? "/" : "");
+        required = snprintf(index + html_size, directory_capacity - html_size, "<li>%s%s</li>\n", ftentry->fts_name, add_slash ? "/" : "");
         if(required < 0) {
             free(index);
-            closedir(directory);
+            fts_close(fts);
             return generate_response(500, "Internal Server Error", NULL, 0);
         }
         html_size += required;
+        ftentry = ftentry->fts_link;
     }
+
 
     /* Add remaining html required. */
     required = snprintf(NULL, 0, "</ul>\n</body>\n</html>\n");
     if(required < 0) {
         free(index);
-        closedir(directory);
+        fts_close(fts);
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
@@ -146,7 +197,7 @@ directory_handler(HttpRequest *request, char *resolved_path)
         new_html = (char *)realloc(index, temp_cap);
         if(new_html == NULL) {
             free(index);
-            closedir(directory);
+            fts_close(fts);
             return generate_response(500, "Internal Server Error", NULL, 0);
         }
         index = new_html;
@@ -155,15 +206,15 @@ directory_handler(HttpRequest *request, char *resolved_path)
     required = snprintf(index + html_size, directory_capacity - html_size, "</ul>\n</body>\n</html>\n");
     if(required < 0) {
         free(index);
-        closedir(directory);
+        fts_close(fts);
         return generate_response(500, "Internal Server Error", NULL, 0);
     }
 
     html_size += required;
     
     index[html_size] = '\0';
-
-    closedir(directory);
+    
+    fts_close(fts);
 
     return generate_response(200, "OK", index, html_size);
 }
