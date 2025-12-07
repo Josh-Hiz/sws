@@ -193,16 +193,64 @@ handle_connection_v6(int fd, struct sockaddr_in6 client)
 {
     /* Use this for ipv6 or ANY */
     (void)client;
-
     HttpRequest *request;
-    char *data = read_request(fd);
+    char *data;
+    time_t rn;
+    struct tm *gmt;
+    /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
+    /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes for safety */
+    char datebuffer[50];
+
+    data = read_request(fd);
     request = parse_request(data);
-
-    // TODO : DO WHATEVER WE WANT WITH THE REQUEST PAST HERE
-
     if (request == NULL) {
         // TODO : THROW BAD REQUEST (400)
         fprintf(stderr, "ill-formated request\n");
+    }
+    
+    HTTPResponse *response = resolve_request(request);
+
+    // Send response back to client
+    if (response != NULL) {
+        // Construct HTTP response string
+        char response_header[256];
+
+        /* TODO Required fields left to implement:
+         * 3. Last-Modified: Files last modification date, we might need to just carry this value from stat
+         * 4. Content-Type: Same thing with last modified carry it through from magic() 
+        */
+
+        /* Get current timestamp in GMT */
+        time(&rn);
+        gmt = gmtime(&rn);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT", gmt);
+
+        int header_length = snprintf(response_header, sizeof(response_header),
+                                     "HTTP/1.0 %d %s\r\n"
+                                     "Date: %s\r\n"
+                                     "Server: %s/%s\r\n"
+                                     "Content-Length: %d\r\n"
+                                     "\r\n",
+                                     response->status_code,
+                                     response->reason_text,
+                                     datebuffer,
+                                     getprogname(),
+                                     VERSION,
+                                     response->body_length);
+
+        // Send header
+        send(fd, response_header, header_length, 0);
+
+        // Send body if it exists AND if request type is GET
+        if (response->body != NULL && response->body_length > 0 && request->method == GET) {
+            send(fd, response->body, response->body_length, 0);
+        }
+
+        // Free response body if allocated
+        if (response->body != NULL) {
+            free(response->body);
+        }
+        free(response);
     }
 
     free_request(request);
@@ -215,15 +263,21 @@ void
 handle_connection_v4(int fd, struct sockaddr_in client)
 {
     (void)client;
-
     HttpRequest *request;
-    char *data = read_request(fd);
-    request = parse_request(data);
+    char *data;
     time_t rn;
     struct tm *gmt;
     /* RFC1945: Example -> Tue, 15 Nov 1994 08:12:31 GMT */
     /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes for safety */
     char datebuffer[50];
+
+    data = read_request(fd);
+    request = parse_request(data);
+    
+    if (request == NULL) {
+        // TODO : THROW BAD REQUEST (400)
+        fprintf(stderr, "ill-formated request\n");
+    }
 
     HTTPResponse *response = resolve_request(request);
 
@@ -270,11 +324,6 @@ handle_connection_v4(int fd, struct sockaddr_in client)
         free(response);
     }
 
-    if (request == NULL) {
-        // TODO : THROW BAD REQUEST (400)
-        fprintf(stderr, "ill-formated request\n");
-    }
-
     free_request(request);
     free(data);
 
@@ -309,7 +358,7 @@ handle_socket(int sock, int anyOrV6, bool debug)
         }
     } else {
         if ((fd = accept(sock, (struct sockaddr *)&v4client, &length)) < 0) {
-            fprintf(stderr, "accept failed (V6 Client): %s\n", strerror(errno));
+            fprintf(stderr, "accept failed (V4 Client): %s\n", strerror(errno));
             return;
         }
     }
@@ -398,12 +447,11 @@ int
 main(int argc, char *argv[])
 {
     int status;
-
     setprogname(argv[0]);
 
     init_state();
 
-    if (!parse_cli_options(argc, argv)) {
+    if (parse_cli_options(argc, argv)) {
         cleanup_state();
         return EXIT_FAILURE;
     }
@@ -420,7 +468,7 @@ main(int argc, char *argv[])
     }
 
     /* Resolve absolute paths if not in debug mode */
-    if (!resolve_absolute_paths()) {
+    if (resolve_absolute_paths()) {
         cleanup_state();
         return EXIT_FAILURE;
     }

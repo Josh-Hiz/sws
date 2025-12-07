@@ -9,7 +9,7 @@
 HTTPResponse *
 file_handler(HttpRequest *request, char *resolved_path)
 {
-
+    (void)request;
     FILE *file;
     char *buffer;
     struct stat st;
