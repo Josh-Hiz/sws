@@ -28,6 +28,8 @@ build_cgi_env(HttpRequest *request, char *script_path)
     char **env;
     int i = 0;
 
+    (void)script_path; /* unused for now */
+
     /* Allocate space for environment variables */
     env = (char **)malloc(sizeof(char *) * 16);
     if (!env) {
@@ -43,6 +45,8 @@ build_cgi_env(HttpRequest *request, char *script_path)
     if (!env[i])
         goto fail;
     i++;
+
+    /* NOTE: i think it turns out that we don't NEED to actually have these at all */
 
     // /* 4.1.5 PATH_INFO - empty for simple case */
     // env[i] = strdup("PATH_INFO=");
@@ -276,14 +280,12 @@ cgi_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     magic_t mag = magic_open(MAGIC_NONE);
 
     if (mag == NULL) {
-        free(output);
-        // We couldn't determine the content type, so its octet stream by default
-        generate_response(200, "OK", output, (int)output_size);
+        /* We couldn't determine the content type, so its octet stream by default */
+        return generate_response(200, "OK", output, (int)output_size);
     }
     if (magic_load(mag, NULL) != 0) {
-        free(output);
         magic_close(mag);
-        // We couldn't determine the content type, so its octet stream by default
+        /* We couldn't determine the content type, so its octet stream by default */
         return generate_response(200, "OK", output, (int)output_size);
     }
 

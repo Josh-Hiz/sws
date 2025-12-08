@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "../request-resolving.h"
 
@@ -138,7 +139,6 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     mag = magic_open(MAGIC_NONE);
 
     if (mag == NULL) {
-        free(buffer);
         /*
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream
@@ -147,7 +147,6 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     }
 
     if (magic_load(mag, NULL) != 0) {
-        free(buffer);
         magic_close(mag);
         /*
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
@@ -159,7 +158,6 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     content_type = magic_file(mag, resolved_path);
 
     if (content_type == NULL) {
-        free(buffer);
         magic_close(mag);
         /*
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
