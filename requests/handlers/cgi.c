@@ -84,9 +84,16 @@ build_cgi_env(HttpRequest *request, char *script_path)
         i++;
     }
 
-    /* 4.1.8 REMOTE_ADDR - skipped, not implemented */
-    /* TODO: implement REMOTE_ADDR, look at ip() from sws.c */
-
+    /* 4.1.8 REMOTE_ADDR */
+    if (request->client_ip) {
+        char *remote_addr = malloc(strlen("REMOTE_ADDR=") + strlen(request->client_ip) + 1);
+        if (!remote_addr) {
+            goto fail;
+        }
+        sprintf(remote_addr, "REMOTE_ADDR=%s", request->client_ip);
+        env[i] = remote_addr;
+        i++;
+    }
 
 
     /* 4.1.12 REQUEST_METHOD */
