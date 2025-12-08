@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 /* Linux doesn't have getprogname/setprogname, so we provide our own
@@ -143,8 +144,9 @@ create_socket(int *isv6)
 
 /* Signal handler for SIGCHLD, you may or may not really need this. */
 void
-reap()
+reap(int sig)
 {
+    (void)sig; /* unused */
     /* Lecture 07-signals slides suggest that signals might get merged. So we
      * reap in a loop. See
      * https://stackoverflow.com/questions/8398298/handling-multiple-sigchld
@@ -197,13 +199,12 @@ read_request(int fd)
          * concat the chars to the requests.
          */
         err_chck = realloc(req_buffer, req_size);
-        if (err_chck == NULL && req_buffer != NULL) {
+        if (err_chck == NULL) {
             fprintf(stderr, "reading incoming data failed %s\n",
                     strerror(errno));
             free(req_buffer);
             return NULL;
         }
-        free(req_buffer);
         req_buffer = err_chck;
         req_buffer = strcat(req_buffer, buf);
     }

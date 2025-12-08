@@ -10,7 +10,7 @@
 
 int create_socket(int *isv6);
 
-void reap();
+void reap(int sig);
 
 void handle_connection_v6(int fd, struct sockaddr_in6 client);
 
