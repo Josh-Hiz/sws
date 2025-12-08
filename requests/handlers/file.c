@@ -135,7 +135,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream
          */
-        return generate_response(500, "Internal Server Error", NULL, 0);
+        return generate_response(200, "OK", buffer, total_read);
     }
 
     if (magic_load(mag, NULL) != 0) {
@@ -145,7 +145,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream
          */
-        return generate_response(500, "Internal Server Error", NULL, 0);
+        return generate_response(200, "OK", buffer, total_read);
     }
 
     content_type = magic_file(mag, resolved_path);
@@ -157,7 +157,7 @@ file_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
          * By RFC1945 section 7.2.1, if content-type cannot be determined, then
          * by default we use application/octet-stream
          */
-        return generate_response(500, "Internal Server Error", NULL, 0);
+        return generate_response(200, "OK", buffer, total_read);
     }
 
     header->content_type = strdup(content_type);
