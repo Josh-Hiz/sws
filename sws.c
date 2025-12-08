@@ -317,9 +317,33 @@ handle_connection(int fd, struct sockaddr_in *v4client,
         close(fd);
         return;
     }
-    
-    /* 
-     * If the request is good, sws will now process it and attempt to return 
+
+    if (strcmp(request->http_version, "HTTP/1.0") != 0 &&
+        strcmp(request->http_version, "HTTP/1.1") != 0) {
+        bad_request = generate_response(400, "Bad Request", NULL, 0);
+        time(&rn);
+        gmt = gmtime(&rn);
+        strftime(datebuffer, sizeof(datebuffer), "%a, %d %b %Y %H:%M:%S GMT",
+                 gmt);
+
+        header_length =
+         snprintf(response_header, sizeof(response_header),
+                  "HTTP/1.0 %d %s\r\n"
+                  "Date: %s\r\n"
+                  "Server: %s/%s\r\n"
+                  "Content-Length: %d\r\n"
+                  "\r\n",
+                  bad_request->status_code, bad_request->reason_text,
+                  datebuffer, getprogname(), VERSION, bad_request->body_length);
+        // Send header
+        send(fd, response_header, header_length, 0);
+        free(data);
+        close(fd);
+        return;
+    }
+
+    /*
+     * If the request is good, sws will now process it and attempt to return
      * the contet requested.
     */
 
