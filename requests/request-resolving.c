@@ -207,7 +207,7 @@ resolve_request(HttpRequest *request, HTTPHeader *header)
 
     // route to appropriate handler based on path type
     if (is_cgi) {
-        response = cgi_handler(request);
+        response = cgi_handler(request, resolved_path);
     } else {
         int dir_check = is_directory_request(resolved_path);
         int file_check = is_file_request(resolved_path);
