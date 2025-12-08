@@ -37,9 +37,38 @@ directory_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     size_t temp_cap;
     char *new_html;
     HTTPResponse *file_handler_response;
-
+    struct stat st;
     struct tm *gmt;
     char *datebuffer;
+    struct tm ifmodified;
+    time_t rn;
+    time_t modgmt;
+    
+    /* Should never happen, but just in case. */
+    if (stat(resolved_path, &st) == -1) {
+        return generate_response(404, "Not Found", NULL, 0);
+    }
+
+    if (request->if_modified_since_date != NULL) {
+        memset(&ifmodified, 0, sizeof(ifmodified));
+        if (strptime(request->if_modified_since_date,
+                     "%a, %d %b %Y %H:%M:%S GMT", &ifmodified) != NULL) {
+            rn = time(NULL);
+            modgmt = timegm(&ifmodified);
+            if (modgmt <= rn && st.st_mtime <= modgmt) {
+                gmt = gmtime(&st.st_mtime);
+                datebuffer = (char *)malloc(50);
+                if (datebuffer == NULL) {
+                    return generate_response(500, "Internal Server Error", NULL,
+                                             0);
+                }
+                strftime(datebuffer, 50, "%a, %d %b %Y %H:%M:%S GMT", gmt);
+                header->last_modified = datebuffer;
+                header->content_type = strdup("application/octet-stream");
+                return generate_response(304, "Not Modified", NULL, 0);
+            }
+        }
+    }
 
     path[0] = resolved_path;
     path[1] = NULL;
@@ -257,6 +286,10 @@ directory_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
     /* 3 + 1 + 1 + 2 + 1 + 3 + 1 + 4 + 1 + 8 + 1 + 3 = 29 plus 21 extra bytes
      * for safety */
     datebuffer = (char *)malloc(50);
+    if(datebuffer == NULL) {
+        free(index);
+        return generate_response(500, "Internal Server Error", NULL, 0);
+    }
 
     gmt = gmtime(&ftdir->fts_statp->st_mtime);
     strftime(datebuffer, 50, "%a, %d %b %Y %H:%M:%S GMT", gmt);
