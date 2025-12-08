@@ -38,31 +38,17 @@ build_cgi_env(HttpRequest *request, char *script_path)
 
     /* According to RFC3875, the environment contains meta-variables about the request which MUST be set. */
 
-    /* 4.1.1 AUTH_TYPE, 4.1.2 CONTENT_LENGTH, 4.1.3 CONTENT_TYPE - skipped since they don't apply */
+    /* 4.1.1 AUTH_TYPE, 4.1.2 CONTENT_LENGTH, 4.1.3 CONTENT_TYPE,
+     * 4.1.5 PATH_INFO, 4.1.6 PATH_TRANSLATED, and some more at the end
+     * are skipped since they don't apply
+     */
 
     /* 4.1.4 GATEWAY_INTERFACE */
     env[i] = strdup("GATEWAY_INTERFACE=CGI/1.1");
-    if (!env[i])
+    if (!env[i]) {
         goto fail;
+    }
     i++;
-
-    /* NOTE: i think it turns out that we don't NEED to actually have these at all */
-
-    // /* 4.1.5 PATH_INFO - empty for simple case */
-    // env[i] = strdup("PATH_INFO=");
-    // if (!env[i])
-    //     goto fail;
-    // i++;
-
-    // /* 4.1.6 PATH_TRANSLATED */
-    // {
-    //     char *pt = malloc(strlen("PATH_TRANSLATED=") + strlen(script_path) + 1);
-    //     if (!pt)
-    //         goto fail;
-    //     sprintf(pt, "PATH_TRANSLATED=%s", script_path);
-    //     env[i] = pt;
-    //     i++;
-    // }
 
     /* 4.1.7 QUERY_STRING */
     {
@@ -72,15 +58,17 @@ build_cgi_env(HttpRequest *request, char *script_path)
         }
         if (query) {
             char *qs = malloc(strlen("QUERY_STRING=") + strlen(query + 1) + 1);
-            if (!qs)
+            if (!qs) {
                 goto fail;
+            }
             sprintf(qs, "QUERY_STRING=%s", query + 1);
             env[i] = qs;
         } else {
             env[i] = strdup("QUERY_STRING=");
         }
-        if (!env[i])
+        if (!env[i]) {
             goto fail;
+        }
         i++;
     }
 
@@ -104,8 +92,9 @@ build_cgi_env(HttpRequest *request, char *script_path)
     } else {
         env[i] = strdup("REQUEST_METHOD=UNKNOWN");
     }
-    if (!env[i])
+    if (!env[i]) {
         goto fail;
+    }
     i++;
 
     /* 4.1.13 SCRIPT_NAME */
@@ -121,14 +110,16 @@ build_cgi_env(HttpRequest *request, char *script_path)
 
     /* 4.1.16 SERVER_PROTOCOL */
     env[i] = strdup("SERVER_PROTOCOL=HTTP/1.0");
-    if (!env[i])
+    if (!env[i]) {
         goto fail;
+    }
     i++;
 
     /* 4.1.17 SERVER_SOFTWARE */
     env[i] = strdup("SERVER_SOFTWARE=sws/1.0");
-    if (!env[i])
+    if (!env[i]) {
         goto fail;
+    }
     i++;
 
 
