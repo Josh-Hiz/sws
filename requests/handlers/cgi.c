@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <magic.h>
 
 #include "../../config-state.h"
 #include "../request-resolving.h"
@@ -43,21 +44,21 @@ build_cgi_env(HttpRequest *request, char *script_path)
         goto fail;
     i++;
 
-    /* 4.1.5 PATH_INFO - empty for simple case */
-    env[i] = strdup("PATH_INFO=");
-    if (!env[i])
-        goto fail;
-    i++;
+    // /* 4.1.5 PATH_INFO - empty for simple case */
+    // env[i] = strdup("PATH_INFO=");
+    // if (!env[i])
+    //     goto fail;
+    // i++;
 
-    /* 4.1.6 PATH_TRANSLATED */
-    {
-        char *pt = malloc(strlen("PATH_TRANSLATED=") + strlen(script_path) + 1);
-        if (!pt)
-            goto fail;
-        sprintf(pt, "PATH_TRANSLATED=%s", script_path);
-        env[i] = pt;
-        i++;
-    }
+    // /* 4.1.6 PATH_TRANSLATED */
+    // {
+    //     char *pt = malloc(strlen("PATH_TRANSLATED=") + strlen(script_path) + 1);
+    //     if (!pt)
+    //         goto fail;
+    //     sprintf(pt, "PATH_TRANSLATED=%s", script_path);
+    //     env[i] = pt;
+    //     i++;
+    // }
 
     /* 4.1.7 QUERY_STRING */
     {
@@ -78,6 +79,11 @@ build_cgi_env(HttpRequest *request, char *script_path)
             goto fail;
         i++;
     }
+
+    /* 4.1.8 REMOTE_ADDR - skipped, not implemented */
+    /* TODO: implement REMOTE_ADDR, look at ip() from sws.c */
+
+
 
     /* 4.1.12 REQUEST_METHOD */
     if (request->method == GET) {
@@ -145,7 +151,7 @@ free_cgi_env(char **env)
 }
 
 HTTPResponse *
-cgi_handler(HttpRequest *request, char *resolved_path)
+cgi_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
 {
     int pipefd[2];
     pid_t pid;
@@ -265,6 +271,27 @@ cgi_handler(HttpRequest *request, char *resolved_path)
         output = new_output;
     }
     output[output_size] = '\0';
+
+
+    magic_t mag = magic_open(MAGIC_NONE);
+
+    if (mag == NULL) {
+        free(output);
+        // We couldn't determine the content type, so its octet stream by default
+        generate_response(200, "OK", output, (int)output_size);
+    }
+    if (magic_load(mag, NULL) != 0) {
+        free(output);
+        magic_close(mag);
+        // We couldn't determine the content type, so its octet stream by default
+        return generate_response(200, "OK", output, (int)output_size);
+    }
+
+    const char *content_type = magic_buffer(mag, output, output_size);
+
+    header->content_type = strdup(content_type);
+    magic_close(mag);
+
 
     return generate_response(200, "OK", output, (int)output_size);
 }
