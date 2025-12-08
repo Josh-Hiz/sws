@@ -1,3 +1,11 @@
+/* Required for strptime and timegm on Linux
+ * See man pages for strptime(3) and feature_test_macros(7)
+ */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
+
 #include "file.h"
 
 #include <sys/stat.h>

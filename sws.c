@@ -14,6 +14,28 @@
 #include <string.h>
 #include <unistd.h>
 
+/* Linux doesn't have getprogname/setprogname, so we provide our own
+ * Some ideas taken from:
+ * - https://stackoverflow.com/questions/4605842/how-to-identify-platform-compiler-from-preprocessor-macros
+ * - https://github.com/guillemj/libbsd/blob/22fddb16f8430d64b82a1ea08602be5e61ac203b/src/progname.c
+ */
+#ifdef __linux__
+static const char *sws_progname = NULL;
+
+static const char *getprogname(void) {
+    return sws_progname;
+}
+
+static void setprogname(const char *progname) {
+    const char *slash = strrchr(progname, '/');
+    if (slash) {
+        sws_progname = slash + 1;
+    } else {
+        sws_progname = progname;
+    }
+}
+#endif
+
 #include "logging.h"
 #include "request-parsing.h"
 #include "requests/request-resolving.h"
