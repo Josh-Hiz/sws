@@ -110,6 +110,14 @@ Notes:
 - The only feature remains is CGI's which is Marcos's responsibility.
 ===============================================================================
 
-## Code Commentary
+===============================================================================
+Sixth meeting (Dec 7)
+Participants: Joshua, Marcos, Guillaume
 
-## Problems encountered
+Notes:
+- Marcos finished CGI implementation and merged his branch.
+- Marcos and Joshua worked together to test the server and fix a lot of bugs.
+  These included making sure it was portable and general bug fixes.
+- Guillaume joined periodically to help with debugging.
+- Marcos will continue testing and fixing bugs until submission on Monday.
+- All that remains is some final testing and preparing the submission
