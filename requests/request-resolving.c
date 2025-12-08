@@ -86,8 +86,8 @@ resolve_path(const char *uri, int *is_cgi)
     *is_cgi = 0;
 
     // resolve path to user directories
-    if (uri[0] == '~') {
-        const char *slash = strchr(uri + 1, '/');
+    if (uri[0] == '/' && uri[1] == '~') {
+        const char *slash = strchr(uri + 2, '/');
         size_t username_len;
 
         if (slash) {
@@ -107,7 +107,7 @@ resolve_path(const char *uri, int *is_cgi)
         if (username_len >= sizeof(username)) {
             return NULL; // Username too long
         }
-        strncpy(username, uri + 1, username_len);
+        strncpy(username, uri + 2, username_len);
         username[username_len] = '\0';
 
         // Build path as /home/<username>/sws/<relative_path>
