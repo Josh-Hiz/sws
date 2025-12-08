@@ -214,6 +214,9 @@ free_request(HttpRequest *request)
         if (request->if_modified_since_date) {
             free(request->if_modified_since_date);
         }
+        if (request->client_ip) {
+            free(request->client_ip);
+        }
         free(request);
     }
 }

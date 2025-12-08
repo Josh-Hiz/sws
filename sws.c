@@ -322,6 +322,16 @@ handle_connection(int fd, struct sockaddr_in *v4client,
      * If the request is good, sws will now process it and attempt to return 
      * the contet requested.
     */
+
+    /* sets client IP in the request for CGI REMOTE_ADDR env var */
+    if (v4client != NULL) {
+        ip((struct sockaddr *)v4client, clientv4addr);
+        request->client_ip = strdup(clientv4addr);
+    } else {
+        ip((struct sockaddr *)v6client, clientv6addr);
+        request->client_ip = strdup(clientv6addr);
+    }
+
     header.last_modified = NULL;
     header.content_type = NULL;
     HTTPResponse *response = resolve_request(request, &header);

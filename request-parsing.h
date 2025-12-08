@@ -31,6 +31,7 @@ typedef struct HttpRequest {
     char *uri;
     char *http_version;
     char *if_modified_since_date;
+    char *client_ip;  /* Remote client IP address */
 } HttpRequest;
 
 /*
