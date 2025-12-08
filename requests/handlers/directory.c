@@ -108,9 +108,14 @@ directory_handler(HttpRequest *request, char *resolved_path, HTTPHeader *header)
 
         if (strcmp(ftentry->fts_name, "index.html") == 0) {
             if (ftentry->fts_info == FTS_F) {
+                char* full_path = (char *)malloc(strlen(ftentry->fts_path) + strlen(ftentry->fts_name) + 1);
+                strcpy(full_path, ftentry->fts_path);
+                strcat(full_path, ftentry->fts_name);
+
                 file_handler_response =
-                 file_handler(request, ftentry->fts_path, header);
+                 file_handler(request, full_path, header);
                 fts_close(fts);
+                free(full_path);
                 return file_handler_response;
             }
         }
