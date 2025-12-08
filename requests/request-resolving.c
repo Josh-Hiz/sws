@@ -82,56 +82,73 @@ resolve_path(const char *uri, int *is_cgi)
     char *resolved = NULL;
     const char *base_dir = NULL;
     const char *relative_path = uri;
+    char *uri_copy = NULL;
+    char *query_start;
 
     *is_cgi = 0;
 
+    uri_copy = strdup(uri);
+    if (!uri_copy) {
+        return NULL;
+    }
+    query_start = strchr(uri_copy, '?');
+    if (query_start) {
+        *query_start = '\0';
+    }
+    relative_path = uri_copy;
+
     // resolve path to user directories
-    if (uri[0] == '/' && uri[1] == '~') {
-        const char *slash = strchr(uri + 2, '/');
+    if (uri_copy[0] == '/' && uri_copy[1] == '~') {
+        const char *slash = strchr(uri_copy + 2, '/');
         size_t username_len;
 
         if (slash) {
-            username_len = slash - (uri + 1);
+            username_len = slash - (uri_copy + 1);
             relative_path = slash + 1; // Path after /~username/
         } else {
-            username_len = strlen(uri + 1);
+            username_len = strlen(uri_copy + 1);
             relative_path = ""; // Just ~username, no path
         }
 
         if (username_len == 0) {
+            free(uri_copy);
             return NULL; // Invalid: just "~" or "~/"
         }
 
         // Extract username
         char username[256];
         if (username_len >= sizeof(username)) {
+            free(uri_copy);
             return NULL; // Username too long
         }
-        strncpy(username, uri + 2, username_len);
+        strncpy(username, uri_copy + 2, username_len);
         username[username_len] = '\0';
 
         // Build path as /home/<username>/sws/<relative_path>
         resolved = (char *)malloc(PATH_MAX);
         if (!resolved) {
+            free(uri_copy);
             return NULL;
         }
         snprintf(resolved, PATH_MAX, "/home/%s/sws/%s", username,
                  relative_path);
+        free(uri_copy);
         return resolved;
     }
 
     // resolve path to cgi requests
-    if (strncmp(uri, "/cgi-bin/", 9) == 0) {
+    if (strncmp(uri_copy, "/cgi-bin/", 9) == 0) {
         if (!g_state.c) {
+            free(uri_copy);
             return NULL; // CGI not enabled
         }
         *is_cgi = 1;
         base_dir = g_state.c;
-        relative_path = uri + 9; // Skip "/cgi-bin/"
+        relative_path = uri_copy + 9; // Skip "/cgi-bin/"
     } else {
         // Regular file request
         base_dir = g_state.dir;
-        relative_path = uri;
+        relative_path = uri_copy;
 
         // Skip leading slash for relative path
         if (relative_path[0] == '/') {
@@ -142,6 +159,7 @@ resolve_path(const char *uri, int *is_cgi)
     // Allocate sapce for resolved path
     resolved = (char *)malloc(PATH_MAX);
     if (!resolved) {
+        free(uri_copy);
         return NULL;
     }
 
@@ -151,6 +169,7 @@ resolve_path(const char *uri, int *is_cgi)
     // Normalize the path (resolve .. and . components)
     char *normalized = realpath(resolved, NULL);
     free(resolved);
+    free(uri_copy);
 
     if (!normalized) {
         return NULL; // Path doesn't exist or can't be resolved
